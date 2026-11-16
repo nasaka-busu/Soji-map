@@ -6,8 +6,6 @@ const firebaseConfig = {
   projectId: "soji-map",
   appId: "1:791879190531:web:1df919c600d2ebb43ea636"
 };
-// 「掃除済み」ボタンの合言葉。空文字なら誰でも押せます
-const ADMIN_PIN = "";
 const TOP_N = 3;          // ピンクにするブロック数
 const STALE_DAYS = 7;     // 青にする放置日数
 // ================
@@ -30,7 +28,7 @@ $("name").addEventListener("change", e => {
 
 const state = { blocks: {}, votes: [], users: {} };
 const configured = firebaseConfig.apiKey !== "YOUR_API_KEY";
-let db = null, started = false;
+let db = null, started = false, isAdmin = false;
 
 function showBanner(msg) { $("banner").textContent = msg; $("banner").hidden = false; }
 
@@ -67,8 +65,10 @@ if (!configured) {
       $("name").value = me.name;
       if (me.name) store.set("souji_name_" + user.uid, me.name);
       startListening();
+      checkAdmin(user);
     } else {
       me.id = ""; me.name = ""; $("name").value = "";
+      setAdmin(false);
     }
     render();
   });
@@ -86,6 +86,28 @@ if (!configured) {
     });
   };
   $("btn-logout").onclick = () => auth.signOut();
+}
+
+// ----- 管理者 -----
+// 管理者は Firestore の admins コレクション(ドキュメントID=メールアドレス)で決まります。
+// ここでの判定は表示の切り替え用で、実際の制限は Firestore のルールが行います。
+function setAdmin(v) {
+  isAdmin = v;
+  $("tab-admin").hidden = !v;
+  if (!v && !$("admin").hidden) showTab("vote");
+  render();
+}
+function checkAdmin(user) {
+  setAdmin(false);
+  if (!user.email) return;
+  db.collection("admins").doc(user.email).get()
+    .then(d => setAdmin(d.exists))
+    .catch(() => setAdmin(false));
+}
+function showTab(t) {
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  ["vote", "result", "admin"].forEach(x => $(x).hidden = x !== t);
+  say("");
 }
 
 // ----- 集計 -----
@@ -182,15 +204,11 @@ function cancelVote(nm) {
 
 function clean(nm) {
   if (!ready()) return;
-  if (ADMIN_PIN && prompt("合言葉を入力してください") !== ADMIN_PIN) { say("合言葉が違います"); return; }
+  if (!isAdmin) { say("掃除済みにできるのは、管理者だけです"); return; }
   db.collection("blocks").doc(nm).set({ lastCleanedAt: Date.now() })
     .then(() => say(nm + "を掃除済みにしました"))
     .catch(e => say("保存に失敗しました: " + e.message));
 }
 
-document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => {
-  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b === btn));
-  ["vote", "result", "admin"].forEach(t => $(t).hidden = t !== btn.dataset.tab);
-  say("");
-});
+document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => showTab(btn.dataset.tab));
 render();
