@@ -48,3 +48,6 @@ h2{font-size:1.15rem;margin:4px 0 8px}
 .banner{background:var(--surface);border:2px solid var(--pink);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:.9rem}
 .rank{margin:14px 0 0;padding:0 0 0 1.4em}
 .rank li{margin:2px 0}
+
+/* ---- 匿名ログイン版で追加 ---- */
+.chk{color:var(--accent)!important;font-weight:700}
