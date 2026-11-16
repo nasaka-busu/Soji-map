@@ -1,7 +1,7 @@
 // ===== 設定 =====
 // apiKey だけ、Firebaseコンソールの値に書き換えてください(他の値もコンソールの表示と見比べて確認)
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
+  apiKey: "AIzaSyDdlgR4e4wW-IWSWn9GW12MfNc82OxzQhw",
   authDomain: "soji-map.firebaseapp.com",
   projectId: "soji-map",
   appId: "1:791879190531:web:1df919c600d2ebb43ea636"
