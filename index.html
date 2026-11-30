@@ -55,6 +55,20 @@
 </div>
 </main>
 
+<!-- 隠し機能: 逆ポーランド記法の電卓(コナミコマンドで開く) -->
+<div class="rpn-back" id="rpn" hidden>
+  <div class="rpn-box" role="dialog" aria-modal="true" aria-label="逆ポーランド電卓">
+    <div class="rpn-head"><strong>RPN電卓</strong><button class="act" id="rpn-close" aria-label="閉じる">閉じる</button></div>
+    <div class="rpn-screen">
+      <div id="rpn-stack"></div>
+      <div class="rpn-entry" id="rpn-entry">0</div>
+    </div>
+    <div class="rpn-msg" id="rpn-msg" aria-live="polite"></div>
+    <div class="rpn-keys" id="rpn-keys"></div>
+    <p class="note">数字を入れて「ENTER」で積み、演算キーで上2つを計算します。例: 3 ENTER 4 + → 7。キーボードも使えます(Enter/Space=積む、Esc=閉じる)。</p>
+  </div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>

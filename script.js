@@ -216,3 +216,129 @@ function clean(nm) {
 
 document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => showTab(btn.dataset.tab));
 render();
+
+// ===== 隠し機能: 逆ポーランド記法(RPN)電卓 =====
+// コナミコマンド(↑↑↓↓←→←→BA)を入力すると開く。スマホでは、画面を ↑↑↓↓←→←→ の順にスワイプ
+(function () {
+  const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  const SWIPES = CODE.slice(0, 8), MIN_SWIPE = 40;
+  const box = $("rpn"), stackEl = $("rpn-stack"), entryEl = $("rpn-entry"), msgEl = $("rpn-msg");
+  let stack = [], entry = "";
+
+  const bin = {
+    "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b,
+    "/": (a, b) => { if (b === 0) throw "0では割れません"; return a / b; },
+    "^": (a, b) => Math.pow(a, b)
+  };
+  const keys = [
+    ["AC", "ac"], ["⌫", "back"], ["DROP", "drop"], ["SWAP", "swap"],
+    ["7"], ["8"], ["9"], ["÷", "/", "op"],
+    ["4"], ["5"], ["6"], ["×", "*", "op"],
+    ["1"], ["2"], ["3"], ["−", "-", "op"],
+    ["0"], ["."], ["√", "sqrt"], ["^", "^", "op"],
+    ["ENTER", "enter", "op wide"], ["+", "+", "op"]
+  ];
+  const fmt = n => String(parseFloat(n.toPrecision(12)));
+
+  function draw() {
+    const rows = [];
+    for (let i = 4; i >= 1; i--) {
+      const v = stack[stack.length - i];
+      rows.push(`<div class="row"><span>${i}:</span><b>${v === undefined ? "" : fmt(v)}</b></div>`);
+    }
+    stackEl.innerHTML = rows.join("");
+    entryEl.textContent = entry || "0";
+  }
+  function commit() {
+    if (entry && entry !== ".") stack.push(Number(entry));
+    entry = "";
+  }
+  function press(k) {
+    msgEl.textContent = "";
+    try {
+      if (/^[0-9]$/.test(k)) {
+        if (entry.replace(".", "").length < 15) entry = entry === "0" ? k : entry + k;
+      } else if (k === ".") {
+        if (!entry.includes(".")) entry = (entry || "0") + ".";
+      } else if (k === "enter") {
+        if (entry) commit(); else if (stack.length) stack.push(stack[stack.length - 1]);
+      } else if (k === "back") {
+        entry = entry.slice(0, -1);
+      } else if (k === "ac") {
+        stack = []; entry = "";
+      } else if (k === "drop") {
+        if (entry) entry = ""; else stack.pop();
+      } else if (k === "swap") {
+        commit();
+        if (stack.length < 2) throw "数が2つ必要です";
+        stack.push(stack.pop(), stack.pop());
+      } else if (k === "sqrt") {
+        commit();
+        if (!stack.length) throw "数が1つ必要です";
+        const a = stack.pop();
+        if (a < 0) { stack.push(a); throw "負の数の平方根は計算できません"; }
+        stack.push(Math.sqrt(a));
+      } else if (bin[k]) {
+        commit();
+        if (stack.length < 2) throw "数が2つ必要です";
+        const b = stack.pop(), a = stack.pop();
+        let r;
+        try { r = bin[k](a, b); } catch (e) { stack.push(a, b); throw e; }
+        if (!isFinite(r)) { stack.push(a, b); throw "計算できません"; }
+        stack.push(r);
+      }
+    } catch (e) { msgEl.textContent = typeof e === "string" ? e : "エラー"; }
+    draw();
+  }
+
+  const keyEl = $("rpn-keys");
+  keys.forEach(([label, k, cls]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = () => press(k || label);
+    keyEl.appendChild(b);
+  });
+
+  function open() { stack = []; entry = ""; msgEl.textContent = ""; draw(); box.hidden = false; $("rpn-close").focus(); }
+  function close() { box.hidden = true; }
+  $("rpn-close").onclick = close;
+  box.addEventListener("click", e => { if (e.target === box) close(); });
+
+  document.addEventListener("keydown", e => {
+    if (box.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    let k = null;
+    if (/^[0-9]$/.test(e.key) || "+-*/^.".includes(e.key) && e.key.length === 1) k = e.key;
+    else if (e.key === "Enter" || e.key === " ") k = "enter";
+    else if (e.key === "Backspace") k = "back";
+    else if (e.key === "Escape") { close(); e.preventDefault(); return; }
+    else if (e.key === "Tab") return;
+    if (k) { e.preventDefault(); press(k); }
+  });
+
+  // 起動: コナミコマンド(キーボード)
+  let seq = 0;
+  function feed(k, code) {
+    if (!box.hidden) { seq = 0; return; }
+    seq = k === code[seq] ? seq + 1 : (k === code[0] ? 1 : 0);
+    if (seq === code.length) { seq = 0; open(); }
+  }
+  document.addEventListener("keydown", e => {
+    if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    feed(e.key.length === 1 ? e.key.toLowerCase() : e.key, CODE);
+  });
+
+  // 起動: スワイプ版(スマホ用)
+  let sx = 0, sy = 0, sw = 0;
+  document.addEventListener("touchstart", e => {
+    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE) return; // タップは無視(順番はリセットしない)
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "ArrowRight" : "ArrowLeft") : (dy > 0 ? "ArrowDown" : "ArrowUp");
+    if (!box.hidden) { sw = 0; return; }
+    sw = d === SWIPES[sw] ? sw + 1 : (d === SWIPES[0] ? 1 : 0);
+    if (sw === SWIPES.length) { sw = 0; open(); }
+  }, { passive: true });
+})();

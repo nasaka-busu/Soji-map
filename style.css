@@ -51,3 +51,19 @@ h2{font-size:1.15rem;margin:4px 0 8px}
 
 /* ---- 匿名ログイン版で追加 ---- */
 .chk{color:var(--accent)!important;font-weight:700}
+/* ---- 隠し機能: RPN電卓 ---- */
+.rpn-back{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto}
+.rpn-box{width:100%;max-width:360px;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:12px}
+.rpn-head{display:flex;justify-content:space-between;align-items:center}
+.rpn-head .act{margin-top:0;padding:6px 12px}
+.rpn-screen{margin:10px 0 4px;background:var(--surface);border:1px solid var(--ink);border-radius:8px;padding:8px 12px;font-variant-numeric:tabular-nums;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.rpn-screen .row{display:flex;justify-content:space-between;gap:8px;color:var(--sub);min-height:1.5em}
+.rpn-screen .row b{color:var(--ink);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.rpn-entry{text-align:right;font-size:1.6rem;font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:4px;overflow:hidden;text-overflow:ellipsis}
+.rpn-msg{min-height:1.5em;color:var(--pink);font-weight:600;font-size:.85rem}
+.rpn-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rpn-keys button{padding:12px 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer}
+.rpn-keys button:active{background:var(--line)}
+.rpn-keys button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.rpn-keys .op{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.rpn-keys .wide{grid-column:span 3}
