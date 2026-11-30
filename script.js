@@ -6,8 +6,9 @@ const firebaseConfig = {
   projectId: "soji-map",
   appId: "1:791879190531:web:1df919c600d2ebb43ea636"
 };
-const TOP_N = 3;          // ピンクにするブロック数
+const TOP_N = 3;          // ピンクにするブロック数(同票は全部ピンク)
 const STALE_DAYS = 7;     // 青にする放置日数
+const RESET_DAY = 4;      // 週の切り替え曜日(0=日, 1=月, 2=火, 3=水, 4=木, 5=金, 6=土)
 // ================
 
 const $ = id => document.getElementById(id);
@@ -111,23 +112,31 @@ function showTab(t) {
 }
 
 // ----- 集計 -----
-function weekStart() {
+function periodStart() {
   const d = new Date(); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // 月曜0時
+  d.setDate(d.getDate() - ((d.getDay() - RESET_DAY + 7) % 7)); // 直近の切り替え曜日の0時
   return d.getTime();
 }
 function cleanedAt(nm) { return (state.blocks[nm] && state.blocks[nm].lastCleanedAt) || 0; }
-function since(nm) { return Math.max(weekStart(), cleanedAt(nm)); }
+function since(nm) { return Math.max(periodStart(), cleanedAt(nm)); }
 function count(nm) { return state.votes.filter(v => v.blockId === nm && v.createdAt > since(nm)).length; }
 function voted(nm) { return !!me.id && state.votes.some(v => v.blockId === nm && v.userId === me.id && v.createdAt > since(nm)); }
 function days(nm) {
   const t = cleanedAt(nm);
   return t ? Math.floor((Date.now() - t) / 86400000) : null;
 }
-function level(nm) {
-  const top = names.map(n => [count(n), n]).filter(x => x[0] > 0)
-    .sort((a, b) => b[0] - a[0]).slice(0, TOP_N).map(x => x[1]);
-  if (top.includes(nm)) return "pink";
+// 今期(切り替え曜日から)の票数。掃除済みにしても減らない(順位の決定用)
+function periodCount(nm) { return state.votes.filter(v => v.blockId === nm && v.createdAt > periodStart()).length; }
+// ピンク候補: 今期の票数が上位 TOP_N 位以内のブロック(同票は全部含む)
+function pinkSet() {
+  const counts = names.map(periodCount).filter(c => c > 0).sort((a, b) => b - a);
+  if (!counts.length) return new Set();
+  const threshold = counts[Math.min(TOP_N, counts.length) - 1];
+  return new Set(names.filter(n => periodCount(n) >= threshold));
+}
+function level(nm, pinks) {
+  // 今期に掃除済みのブロックは、ピンクから外れる(次の順位のブロックは繰り上がらない)
+  if (pinks.has(nm) && cleanedAt(nm) < periodStart()) return "pink";
   const d = days(nm);
   if (d === null || d >= STALE_DAYS) return "blue";
   return "";
@@ -138,11 +147,12 @@ function say(t) { $("toast").textContent = t; }
 
 function build(id, handler, mode) {
   const g = $(id); g.innerHTML = "";
+  const pinks = mode === "result" ? pinkSet() : null;
   names.forEach(nm => {
     const b = document.createElement("button");
     const d = days(nm), dt = d === null ? "記録なし" : d + "日";
     const mine = mode === "vote" && voted(nm);
-    b.className = "cell" + (mode === "result" ? " " + level(nm) : "") + (mine ? " mine" : "");
+    b.className = "cell" + (mode === "result" ? " " + level(nm, pinks) : "") + (mine ? " mine" : "");
     b.setAttribute("aria-label", nm + "ブロック" + (mine ? "(投票済み。タップで取り消し)" : ""));
     b.innerHTML = mode === "result"
       ? `<small>${nm}</small><span class="n">${count(nm)}票</span><small>${dt}</small>`
