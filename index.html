@@ -20,7 +20,7 @@
 
 <div id="app" hidden>
   <div class="who">
-    <input id="name" type="text" maxlength="20" placeholder="表示名(ランキングに出ます)" aria-label="表示名">
+    <input id="name" type="text" maxlength="20" placeholder="表示名" aria-label="表示名">
     <button class="act" id="btn-logout" style="margin-top:0">ログアウト</button>
   </div>
   <nav role="tablist">
@@ -44,8 +44,6 @@
     <div class="board">黒板・教卓</div>
     <div class="grid" id="g-result"></div>
     <p class="note">ピンク=今期(毎週木曜に切り替わり)の得票が多い上位3ブロック(同票は全部)。掃除済みにするとピンクが消え、次の順位のブロックは繰り上がりません。青=7日以上掃除していない(または記録がない)ブロック。両方なら ピンク。マスの数字は「票数 / 最後の掃除から何日」。</p>
-    <h2>ポイントランキング</h2>
-    <ol class="rank" id="rank"></ol>
   </section>
 
   <section id="admin" hidden>

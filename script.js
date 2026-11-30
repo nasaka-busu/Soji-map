@@ -170,13 +170,7 @@ function render() {
   build("g-vote", toggleVote, "vote");
   build("g-result", nm => say(`${nm}: ${count(nm)}票 / ${days(nm) === null ? "掃除の記録なし" : days(nm) + "日掃除なし"}`), "result");
   build("g-admin", clean, "admin");
-  const rank = Object.values(state.users).filter(u => u.points > 0)
-    .sort((a, b) => b.points - a.points).slice(0, 5);
-  $("rank").innerHTML = rank.length
-    ? rank.map(u => `<li>${esc(u.name)}(${u.points}pt)</li>`).join("")
-    : "<li>まだ投票がありません</li>";
 }
-function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
 // ----- 操作 -----
 function ready() {
