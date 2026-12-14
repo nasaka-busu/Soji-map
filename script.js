@@ -32,11 +32,6 @@ function showBanner(msg) { $("banner").textContent = msg; $("banner").hidden = f
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function nameOf(uid) { return state.users[uid] ? state.users[uid].name : "(退会済み)"; }
 function byName(a, b) { return a[1].name.localeCompare(b[1].name, "ja"); }
-// 名前やポイントが欠けている古いデータも、安全に扱えるように整える
-function normUser(d) {
-  d = d || {};
-  return { name: d.name || "名無し", points: d.points || 0, exemptions: d.exemptions || 0 };
-}
 function myUser() { return state.users[me.id] || { points: 0, exemptions: 0 }; }
 
 // ===== ポイント計算(画面に依存しない部分) =====
@@ -77,7 +72,7 @@ function startListening() {
   const fail = e => say("通信エラー: " + e.message);
   db.collection("blocks").onSnapshot(s => { state.blocks = {}; s.forEach(d => state.blocks[d.id] = d.data()); render(); }, fail);
   db.collection("votes").onSnapshot(s => { state.votes = s.docs.map(d => d.data()); render(); }, fail);
-  db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = normUser(d.data())); render(); }, fail);
+  db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = d.data()); render(); }, fail);
   db.collection("personVotes").onSnapshot(s => { state.personVotes = {}; s.forEach(d => state.personVotes[d.id] = d.data()); render(); }, fail);
   db.collection("meta").doc("round").onSnapshot(d => {
     state.meta = d.exists ? { number: d.data().number || 1, lastResult: d.data().lastResult || "" } : { number: 1, lastResult: "" };
@@ -91,7 +86,7 @@ function startLogs() {
     .onSnapshot(s => { state.logs = s.docs.map(d => d.data()); render(); }, e => say("履歴を読み込めません: " + e.message));
 }
 const logRef = () => db.collection("logs").doc();
-const logEntry = (person, detail) => ({ date: Date.now(), person: String(person || "名無し"), detail: String(detail || "") });
+const logEntry = (person, detail) => ({ date: Date.now(), person, detail });
 
 async function ensureUser(user) {
   try {
@@ -120,7 +115,6 @@ if (!configured) {
 
   auth.onAuthStateChanged(async user => {
     $("login").hidden = !!user;
-    $("tabs").hidden = !user;
     $("app").hidden = !user;
     if (user) {
       me.id = user.uid;
@@ -157,7 +151,7 @@ $("name").addEventListener("change", async e => {
     await db.runTransaction(async tx => {
       const ref = db.collection("users").doc(me.id);
       const s = await tx.get(ref);
-      const u = normUser(s.data());
+      const u = s.exists ? s.data() : {};
       tx.set(ref, { name: nm, points: u.points || 0, exemptions: u.exemptions || 0 });
     });
     me.name = nm; say("表示名を変更しました");
@@ -224,7 +218,7 @@ function build(id, handler, mode) {
   const pinks = mode === "result" ? pinkSet() : null;
   names.forEach(nm => {
     const b = document.createElement("button");
-    const d = days(nm), dt = d === null ? "未記録" : d + "日";
+    const d = days(nm), dt = d === null ? "記録なし" : d + "日";
     const mine = mode === "vote" && voted(nm);
     b.className = "cell" + (mode === "result" ? " " + level(nm, pinks) : "") + (mine ? " mine" : "");
     b.setAttribute("aria-label", nm + "ブロック" + (mine ? "(投票済み。タップで取り消し)" : ""));
@@ -287,15 +281,15 @@ function renderAdmin() {
   $("finishRoundBtn").disabled = roundVotes().length === 0;
   fillSelect($("adjustPerson"), people, "参加者がいません");
   $("peopleAdmin").innerHTML = people.length ? people.map(([id, u]) => `
-    <div class="person-row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
-    <button class="retro danger" data-remove="${esc(id)}">削除</button></div>`).join("")
+    <div class="row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
+    <button class="act danger" data-remove="${esc(id)}">削除</button></div>`).join("")
     : '<p class="empty">参加者はまだいません。</p>';
   $("exemptionAdmin").innerHTML = people.length ? people.map(([id, u]) => `
-    <div class="person-row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
-    <button class="retro" data-use="${esc(id)}" ${(u.exemptions || 0) < 1 ? "disabled" : ""}>免除を1回使用</button></div>`).join("")
+    <div class="row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
+    <button class="act" data-use="${esc(id)}" ${(u.exemptions || 0) < 1 ? "disabled" : ""}>免除を1回使用</button></div>`).join("")
     : '<p class="empty">参加者がいません。</p>';
   $("historyList").innerHTML = state.logs.length ? state.logs.map(l => `
-    <div class="person-row"><span>${esc(l.person)}:${esc(l.detail)}</span>
+    <div class="row"><span>${esc(l.person)}:${esc(l.detail)}</span>
     <span class="small">${new Date(l.date).toLocaleString("ja-JP")}</span></div>`).join("")
     : '<p class="empty">履歴はありません。</p>';
 }
@@ -333,7 +327,7 @@ async function vote(nm) {
     await db.runTransaction(async tx => {
       const ref = db.collection("users").doc(me.id);
       const s = await tx.get(ref);
-      const u = normUser(s.exists ? s.data() : { name: me.name });
+      const u = s.exists ? s.data() : { name: me.name || "名無し", points: 0, exemptions: 0 };
       const n = addPoints(u, 1);
       reached = n.reached;
       tx.set(db.collection("votes").doc(nm + "_" + me.id), { blockId: nm, userId: me.id, createdAt: Date.now() });
@@ -351,7 +345,7 @@ async function cancelVote(nm) {
       const s = await tx.get(ref);
       tx.delete(db.collection("votes").doc(nm + "_" + me.id));
       if (s.exists && (s.data().points || 0) >= 1) {
-        const u = normUser(s.data());
+        const u = s.data();
         tx.set(ref, { name: u.name, points: u.points - 1, exemptions: u.exemptions || 0 });
         deducted = true;
       }
@@ -388,7 +382,7 @@ async function finishRound() {
       const usnaps = await Promise.all(ids.map(id => tx.get(db.collection("users").doc(id))));
       const vsnaps = await Promise.all(ids.map(id => tx.get(db.collection("personVotes").doc(id))));
       const users = {};
-      usnaps.forEach(s => { if (s.exists) users[s.id] = normUser(s.data()); });
+      usnaps.forEach(s => { if (s.exists) users[s.id] = { ...s.data() }; });
       const votes = [];
       vsnaps.forEach(s => {
         if (s.exists && s.data().round === number && users[s.id] && users[s.data().to]) votes.push({ from: s.id, to: s.data().to });
@@ -422,7 +416,7 @@ async function adjustPoints() {
       const ref = db.collection("users").doc(uid);
       const s = await tx.get(ref);
       if (!s.exists) throw new Error("参加者が見つかりません");
-      const u = normUser(s.data()); name = u.name;
+      const u = s.data(); name = u.name;
       const n = addPoints(u, amount);
       tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions });
       if (n.reached) tx.set(logRef(), logEntry(u.name, `${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`));
@@ -442,8 +436,8 @@ async function useExemption(uid) {
       const ref = db.collection("users").doc(uid);
       const s = await tx.get(ref);
       if (!s.exists || (s.data().exemptions || 0) < 1) throw new Error("免除が残っていません");
-      const u = normUser(s.data());
-      tx.set(ref, { name: u.name, points: u.points, exemptions: u.exemptions - 1 });
+      const u = s.data();
+      tx.set(ref, { name: u.name, points: u.points || 0, exemptions: u.exemptions - 1 });
       tx.set(logRef(), logEntry(u.name, "掃除一回免除を使用"));
     });
     say(u0.name + "さんの免除を1回使用しました");
@@ -489,14 +483,6 @@ async function clean(nm) {
   } catch (e) { say("保存に失敗しました: " + e.message); }
 }
 
-// ----- 時計 -----
-function startClock() {
-  const el = $("clock");
-  const tick = () => { el.textContent = `現在時刻は、${new Date().toLocaleTimeString("ja-JP")} だお。`; };
-  tick();
-  setInterval(tick, 1000);
-}
-
 // ----- ボタンの登録 -----
 document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => showTab(btn.dataset.tab));
 $("personVoteBtn").onclick = votePerson;
@@ -509,5 +495,4 @@ $("peopleAdmin").addEventListener("click", e => {
 $("exemptionAdmin").addEventListener("click", e => {
   const b = e.target.closest("[data-use]"); if (b) useExemption(b.dataset.use);
 });
-startClock();
 render();
