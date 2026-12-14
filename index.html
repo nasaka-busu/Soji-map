@@ -1,115 +1,138 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>そうじマップ</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUPER_NEKO.exe - そうじマップ</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-<header><h1>そうじマップ</h1><div class="pts" id="pts">0 pt</div></header>
-<div class="banner" id="banner" hidden>Firebaseの設定がまだです。script.js の先頭にある firebaseConfig の apiKey を、自分のプロジェクトの値に書き換えてください。</div>
-<div class="toast" id="toast" aria-live="polite"></div>
+<div class="banner">★SUPER_NEKO.exe × そうじマップ！！★</div>
+<header class="header">&lt;&lt;&lt; そうじマップ &gt;&gt;&gt;</header>
 
-<section id="login" hidden>
-  <h2>ログイン</h2>
-  <p class="note">Googleアカウントでログインして使います。初めてログインすると、自動で参加者に登録されます。</p>
-  <button class="act" id="btn-login">Googleでログイン</button>
-</section>
-
-<div id="app" hidden>
-  <div class="who">
-    <input id="name" type="text" maxlength="20" placeholder="表示名" aria-label="表示名">
-    <button class="act" id="btn-logout" style="margin-top:0">ログアウト</button>
-  </div>
-  <nav role="tablist">
+<div class="layout">
+  <nav class="menu" id="tabs" role="tablist" hidden>
+    <h2>&lt;&lt;メニュー&gt;&gt;</h2>
     <button role="tab" data-tab="vote" aria-selected="true">場所投票</button>
     <button role="tab" data-tab="result" aria-selected="false">結果</button>
     <button role="tab" data-tab="people" aria-selected="false">人に投票</button>
     <button role="tab" data-tab="points" aria-selected="false">ポイント</button>
-    <button role="tab" id="tab-admin" data-tab="admin" aria-selected="false" hidden>管理</button>
+    <button role="tab" id="tab-admin" data-tab="admin" aria-selected="false" hidden>管理画面</button>
+    <div class="side-note">SYSTEM<br>ONLINE...</div>
+    <p class="small">データはクラウド(Firestore)に保存され、みんなで共有されます。</p>
   </nav>
 
-  <section id="vote">
-    <h2>ごみが多い場所は?</h2>
-    <div class="board">黒板・教卓</div>
-    <div class="grid" id="g-vote"></div>
-    <p class="note">ごみが多いと感じたブロックをタップ。投票すると1ポイント。投票済みのブロックをもう一度タップすると、取り消せます(-1ポイント)。同じブロックへの投票は、掃除されるか、毎週木曜の切り替えまで1回です。</p>
-  </section>
+  <main class="main">
+    <div class="ticker">★ 場所投票は +1pt ／ 最多票の人は +5pt ／ 50pt到達で掃除一回免除 ★</div>
+    <p id="clock" class="clock"></p>
 
-  <section id="result" hidden>
-    <div class="legend">
-      <p>今週掃除した方がいい場所:<span class="k b"></span></p>
-      <p>特に掃除した方がいい場所:<span class="k p"></span></p>
+    <div class="alert" id="banner" hidden>Firebaseの設定がまだです。script.js の先頭にある firebaseConfig の apiKey を、自分のプロジェクトの値に書き換えてください。</div>
+    <div class="message" id="toast" aria-live="polite"></div>
+
+    <section class="panel" id="login" hidden>
+      <h1>ログイン</h1>
+      <p>Googleアカウントでログインして使います。初めてログインすると、自動で参加者に登録されます。</p>
+      <button class="retro" id="btn-login">Googleでログイン</button>
+    </section>
+
+    <div id="app" hidden>
+      <div class="who">
+        <label style="margin:0;flex:1 1 200px">表示名
+          <input id="name" type="text" maxlength="20" placeholder="表示名" aria-label="表示名">
+        </label>
+        <button class="retro secondary" id="btn-logout">ログアウト</button>
+      </div>
+      <p class="mypts" id="pts">0 pt</p>
+
+      <section class="panel" id="vote">
+        <h1>場所投票</h1>
+        <h2>ごみが多い場所は?</h2>
+        <div class="board">黒板・教卓</div>
+        <div class="grid" id="g-vote"></div>
+        <p class="small">ごみが多いと感じたブロックをタップ。投票すると1ポイント。投票済みのブロックをもう一度タップすると、取り消せます(-1ポイント)。同じブロックへの投票は、掃除されるか、毎週木曜の切り替えまで1回です。</p>
+      </section>
+
+      <section class="panel" id="result" hidden>
+        <h1>結果</h1>
+        <div class="legend">
+          <p>今週掃除した方がいい場所:<span class="k b"></span></p>
+          <p>特に掃除した方がいい場所:<span class="k p"></span></p>
+        </div>
+        <div class="board">黒板・教卓</div>
+        <div class="grid" id="g-result"></div>
+        <p class="small">ピンク=今期(毎週木曜に切り替わり)の得票が多い上位3ブロック(同票は全部)。掃除済みにするとピンクが消え、次の順位のブロックは繰り上がりません。青=7日以上掃除していない(または記録がない)ブロック。両方なら ピンク。マスの数字は「票数 / 最後の掃除から何日」。</p>
+      </section>
+
+      <section class="panel" id="people" hidden>
+        <h1>人に投票</h1>
+        <p>投票する相手を選んでください。1人につき1ラウンド1票で、自分には投票できません。ラウンドが締め切られると、最多票の人に +5pt、投票した人全員に +1pt が入ります(同票は最多票の全員)。</p>
+        <label class="field">投票先
+          <select id="candidateSelect"></select>
+        </label>
+        <button class="retro" id="personVoteBtn">この人に投票する</button>
+        <div class="subpanel">
+          <h2>今回の投票状況</h2>
+          <div id="roundStatus"></div>
+        </div>
+        <p class="last" id="lastResult"></p>
+      </section>
+
+      <section class="panel" id="points" hidden>
+        <h1>ポイント・免除状況</h1>
+        <div id="scoreBoard"></div>
+        <p class="small">50ptに到達すると、掃除一回免除が1回もらえて、ポイントは0ptに戻ります。ポイントは、場所への投票(+1pt)と、人への投票の結果で増えます。名前の五十音順に並べています。</p>
+      </section>
+
+      <section class="panel" id="admin" hidden>
+        <h1>管理画面</h1>
+
+        <div class="subpanel">
+          <h2>ラウンドの締め切り</h2>
+          <p class="small">「人に投票」の今回の投票を締め切って、ポイントを反映します。最多票の人に +5pt、投票した人全員に +1pt です(同票は全員)。</p>
+          <div id="adminRound"></div>
+          <button class="retro secondary" id="finishRoundBtn">投票を締め切って結果を確定</button>
+        </div>
+
+        <div class="subpanel">
+          <h2>掃除が終わったブロックをタップ</h2>
+          <div class="board">黒板・教卓</div>
+          <div class="grid" id="g-admin"></div>
+          <p class="small">タップすると、そのブロックの掃除日が今日になり、これまでの票は集計から外れます。</p>
+        </div>
+
+        <div class="subpanel">
+          <h2>参加者の管理</h2>
+          <p class="small">初めてログインした人が、自動で登録されます。削除すると、その人の今回の投票も取り消されます(その人が再びログインすると、0ptで登録し直されます)。</p>
+          <div id="peopleAdmin"></div>
+        </div>
+
+        <div class="subpanel">
+          <h2>ポイントの加減</h2>
+          <label class="field">対象者<select id="adjustPerson"></select></label>
+          <label class="field">加減する点数(整数)<input id="adjustAmount" type="number" value="1" step="1"></label>
+          <label class="field">理由(任意)<input id="adjustReason" type="text" maxlength="80" placeholder="例:当番ボーナス"></label>
+          <button class="retro" id="adjustBtn">ポイントを反映</button>
+        </div>
+
+        <div class="subpanel">
+          <h2>掃除免除の管理</h2>
+          <div id="exemptionAdmin"></div>
+        </div>
+
+        <div class="subpanel">
+          <h2>操作履歴</h2>
+          <button class="retro danger" id="clearHistoryBtn">履歴をすべて削除</button>
+          <div id="historyList"></div>
+        </div>
+      </section>
     </div>
-    <div class="board">黒板・教卓</div>
-    <div class="grid" id="g-result"></div>
-    <p class="note">ピンク=今期(毎週木曜に切り替わり)の得票が多い上位3ブロック(同票は全部)。掃除済みにするとピンクが消え、次の順位のブロックは繰り上がりません。青=7日以上掃除していない(または記録がない)ブロック。両方なら ピンク。マスの数字は「票数 / 最後の掃除から何日」。</p>
-  </section>
 
-  <section id="people" hidden>
-    <h2>人に投票</h2>
-    <p class="note">投票する相手を選んでください。1人につき1ラウンド1票で、自分には投票できません。ラウンドが締め切られると、最多票の人に +5pt、投票した人全員に +1pt が入ります(同票は最多票の全員)。</p>
-    <label class="field">投票先
-      <select id="candidateSelect"></select>
-    </label>
-    <button class="act" id="personVoteBtn">この人に投票する</button>
-    <div class="panel">
-      <h2>今回の投票状況</h2>
-      <div id="roundStatus"></div>
-    </div>
-    <div class="last" id="lastResult"></div>
-  </section>
-
-  <section id="points" hidden>
-    <h2>ポイント・免除状況</h2>
-    <div id="scoreBoard"></div>
-    <p class="note">50ptに到達すると、掃除一回免除が1回もらえて、ポイントは0ptに戻ります。ポイントは、場所への投票(+1pt)と、人への投票の結果で増えます。名前の五十音順に並べています。</p>
-  </section>
-
-  <section id="admin" hidden>
-    <div class="panel">
-      <h2>ラウンドの締め切り</h2>
-      <p class="note">「人に投票」の今回の投票を締め切って、ポイントを反映します。最多票の人に +5pt、投票した人全員に +1pt です(同票は全員)。</p>
-      <div id="adminRound"></div>
-      <button class="act" id="finishRoundBtn">投票を締め切って結果を確定</button>
-    </div>
-
-    <div class="panel">
-      <h2>掃除が終わったブロックをタップ</h2>
-      <div class="board">黒板・教卓</div>
-      <div class="grid" id="g-admin"></div>
-      <p class="note">タップすると、そのブロックの掃除日が今日になり、これまでの票は集計から外れます。</p>
-    </div>
-
-    <div class="panel">
-      <h2>参加者の管理</h2>
-      <p class="note">初めてログインした人が、自動で登録されます。削除すると、その人の今回の投票も取り消されます(その人が再びログインすると、0ptで登録し直されます)。</p>
-      <div id="peopleAdmin"></div>
-    </div>
-
-    <div class="panel">
-      <h2>ポイントの加減</h2>
-      <label class="field">対象者<select id="adjustPerson"></select></label>
-      <label class="field">加減する点数(整数)<input id="adjustAmount" type="number" value="1" step="1"></label>
-      <label class="field">理由(任意)<input id="adjustReason" type="text" maxlength="80" placeholder="例:当番ボーナス"></label>
-      <button class="act" id="adjustBtn">ポイントを反映</button>
-    </div>
-
-    <div class="panel">
-      <h2>掃除免除の管理</h2>
-      <div id="exemptionAdmin"></div>
-    </div>
-
-    <div class="panel">
-      <h2>操作履歴</h2>
-      <button class="act danger" id="clearHistoryBtn">履歴をすべて削除</button>
-      <div id="historyList"></div>
-    </div>
-  </section>
+    <footer class="footer">
+      フッターが降った☂<br>
+      Copyright 2026
+    </footer>
+  </main>
 </div>
-</main>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
