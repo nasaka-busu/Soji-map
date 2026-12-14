@@ -380,3 +380,21 @@ label.field { display: block; margin: 10px 0; }
 @media (max-width: 760px) {
     .cell .n { font-size: 15px; }
 }
+
+/* ===== 隠し機能: RPN電卓 ===== */
+.rpn-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, .8); overflow: auto; }
+.rpn-box { width: 100%; max-width: 360px; padding: 14px; border: 2px solid lime; background-color: #050505; box-shadow: 0 0 12px lime; }
+.rpn-head { display: flex; justify-content: space-between; align-items: center; color: yellow; }
+.rpn-head button { margin: 0; padding: 6px 12px; }
+.rpn-screen { margin: 10px 0 4px; padding: 8px 12px; border: 1px solid lime; background-color: #111; font-variant-numeric: tabular-nums; }
+.rpn-screen .row { display: flex; justify-content: space-between; gap: 8px; min-height: 1.5em; color: #5b9b5b; }
+.rpn-screen .row b { color: lime; font-weight: normal; overflow: hidden; text-overflow: ellipsis; }
+.rpn-entry { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #5b9b5b; color: yellow; font-size: 26px; font-weight: bold; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.rpn-msg { min-height: 1.5em; color: #ff8888; font-size: 13px; }
+.rpn-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rpn-keys button { margin: 0; padding: 12px 0; border: 1.5px solid lime; background-color: black; color: lime; font-size: 16px; font-weight: bold; }
+.rpn-keys button:hover, .rpn-keys button:active { background-color: lime; color: black; }
+.rpn-keys button:focus-visible, .rpn-head button:focus-visible { outline: 3px solid yellow; outline-offset: -3px; }
+.rpn-keys .op { border-color: aqua; color: aqua; }
+.rpn-keys .op:hover, .rpn-keys .op:active { background-color: aqua; color: black; }
+.rpn-keys .wide { grid-column: span 3; }
