@@ -1,369 +1,71 @@
-/*
- * SUPER_NEKO.exe 共通スタイル
- * 元ページの黒背景・ライム色・蛍光ネオンの雰囲気を引き継いでいます。
- */
-
-* {
-    box-sizing: border-box;
-    font-family: "MS Gothic", "ＭＳ ゴシック", monospace !important;
+:root{
+  --bg:#f3f5f0; --surface:#ffffff; --ink:#1f2a24; --sub:#5d6b63; --line:#c9d1c8;
+  --blue:#3b4a8f; --pink:#e8438f; --accent:#2f6b4f; --accent-ink:#fff;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
 }
-
-html {
-    scroll-behavior: smooth;
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161b18; --surface:#212823; --ink:#e9efe9; --sub:#9aa89f; --line:#3a463e;
+    --blue:#8f9fe8; --pink:#ff6fb0; --accent:#6fcf9f; --accent-ink:#10231a; color-scheme:dark;
+  }
 }
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;line-height:1.6}
+main{max-width:480px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:1.25rem;margin:0}
+.pts{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700}
+nav{display:flex;gap:6px;margin:14px 0}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+h2{font-size:1.15rem;margin:4px 0 8px}
+.board{font-size:.8rem;text-align:center;background:var(--surface);border:1px solid var(--ink);padding:2px;width:50%;margin:0 auto 8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:2px solid var(--ink);background:var(--surface)}
+.cell{aspect-ratio:1/1;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;padding:2px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.cell small{color:var(--sub);font-size:.7rem}
+.cell .n{font-weight:700;font-size:1.1rem}
+.cell:focus-visible,nav button:focus-visible,.act:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.cell.mine{box-shadow:inset 0 0 0 3px var(--accent)}
+.cell.blue{background:repeating-linear-gradient(135deg,var(--blue) 0 2px,transparent 2px 7px)}
+.cell.pink{background:repeating-linear-gradient(135deg,var(--pink) 0 3px,transparent 3px 7px)}
+.cell.blue,.cell.pink{border-color:var(--ink)}
+.cell span,.cell small{background:var(--surface);padding:0 3px;border-radius:3px}
+.note{color:var(--sub);font-size:.85rem;margin:8px 0}
+.legend p{margin:2px 0;font-weight:600}
+.k{display:inline-block;width:28px;height:0;border-top:5px solid;vertical-align:middle;margin-left:4px}
+.k.b{border-color:var(--blue)}.k.p{border-color:var(--pink)}
+.act{margin-top:10px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;font:inherit;cursor:pointer}
+.toast{min-height:1.6em;color:var(--accent);font-weight:600;margin:6px 0}
+[hidden]{display:none!important}
 
-body {
-    margin: 0;
-    min-height: 100vh;
-    background-color: black;
-    color: lime;
-}
+/* ---- Firebase版で追加 ---- */
+.who{display:flex;gap:8px;margin:12px 0 0}
+.who input{flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.who input:focus-visible{outline:3px solid var(--accent)}
+.banner{background:var(--surface);border:2px solid var(--pink);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:.9rem}
+.rank{margin:14px 0 0;padding:0 0 0 1.4em}
+.rank li{margin:2px 0}
 
-/* ページ上部のタイトル */
-.banner {
-    margin: 14px;
-    padding: 18px;
-    border: 5px double lime;
-    color: yellow;
-    font-size: clamp(22px, 4vw, 32px);
-    text-align: center;
-}
+/* ---- 匿名ログイン版で追加 ---- */
+.chk{color:var(--accent)!important;font-weight:700}
 
-.header {
-    padding: 10px;
-    color: #ffdd55;
-    font-size: clamp(22px, 4vw, 36px);
-    text-align: center;
-    text-shadow:
-        0 0 5px #ffdd55,
-        0 0 15px #ffaa00;
-    animation: flicker 3.5s infinite;
-}
-
-@keyframes flicker {
-    0%, 4%, 10%, 40%, 44%, 70%, 74%, 100% {
-        opacity: 1;
-    }
-
-    2%, 8%, 42%, 72% {
-        opacity: 0.25;
-    }
-}
-
-/* 左側メニューと本文 */
-.layout {
-    display: flex;
-    align-items: flex-start;
-    gap: 18px;
-    padding: 12px;
-}
-
-.menu {
-    position: sticky;
-    top: 12px;
-    flex: 0 0 180px;
-    padding: 14px;
-    border: 2px solid lime;
-    background-color: #151515;
-    box-shadow: 5px 5px 10px lime;
-}
-
-.menu h2 {
-    font-size: 18px;
-}
-
-.menu a {
-    display: block;
-    margin: 14px 0;
-    color: aqua;
-    text-decoration: none;
-}
-
-.menu a:hover {
-    color: yellow;
-    transform: translateX(4px);
-}
-
-.side-note {
-    margin-top: 24px;
-    padding: 14px;
-    border: 1px dashed lime;
-    color: yellow;
-    text-align: center;
-}
-
-.main {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 12px;
-}
-
-.ticker {
-    padding: 9px;
-    border-top: 1px dashed lime;
-    border-bottom: 1px dashed lime;
-    color: yellow;
-    text-align: center;
-}
-
-.clock {
-    color: aqua;
-    text-align: right;
-}
-
-/* 各コンテンツの枠 */
-.panel {
-    margin: 18px 0;
-    padding: 18px;
-    border: 2px solid lime;
-    background-color: #050505;
-    box-shadow: 0 0 8px #174b17;
-}
-
-h1 {
-    padding: 10px;
-    border: 2px solid cyan;
-    background-color: black;
-    color: aqua;
-    font-size: 22px;
-}
-
-h2 {
-    color: #ffdf66;
-    font-size: 18px;
-}
-
-.subpanel {
-    margin-top: 14px;
-    padding: 12px;
-    border: 1px dashed #5b9b5b;
-}
-
-/* 入力欄 */
-label {
-    display: block;
-    margin: 10px 0;
-}
-
-input,
-select {
-    display: block;
-    width: 100%;
-    max-width: 420px;
-    margin-top: 5px;
-    padding: 9px;
-    border: 1px solid lime;
-    background-color: #111;
-    color: lime;
-}
-
-/* ボタン */
-button {
-    margin: 8px 6px 8px 0;
-    cursor: pointer;
-}
-
-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-}
-
-.retro {
-    padding: 10px 18px;
-    border: 1.5px solid lime;
-    background-color: black;
-    color: lime;
-    font-weight: bold;
-}
-
-.retro:hover:not(:disabled) {
-    background-color: lime;
-    color: black;
-}
-
-.secondary {
-    border-color: aqua;
-    color: aqua;
-}
-
-.danger {
-    border-color: #ff6666;
-    color: #ff8888;
-}
-
-/* 表・一覧 */
-table {
-    width: 100%;
-    margin: 10px 0;
-    border-collapse: collapse;
-}
-
-th,
-td {
-    padding: 8px;
-    border: 1px solid #398d39;
-    text-align: left;
-}
-
-th {
-    background-color: #101a10;
-    color: aqua;
-}
-
-.person-row,
-.history-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 9px 0;
-    border-bottom: 1px dotted #397739;
-}
-
-.person-row button {
-    margin: 2px;
-}
-
-.small {
-    font-size: 12px;
-    line-height: 1.6;
-    opacity: 0.85;
-}
-
-.message {
-    min-height: 1.2em;
-    color: yellow;
-}
-
-.empty {
-    padding: 10px 0;
-    opacity: 0.7;
-}
-
-/* フッター */
-.footer {
-    margin-top: 24px;
-    padding: 10px;
-    background-color: lime;
-    color: black;
-    text-align: center;
-}
-
-/* 画面幅が狭い場合は縦並びにします。 */
-@media (max-width: 760px) {
-    .layout {
-        display: block;
-    }
-
-    .menu {
-        position: static;
-        width: auto;
-    }
-
-    .menu a {
-        display: inline-block;
-        margin-right: 12px;
-    }
-
-    .main {
-        padding: 4px 0;
-    }
-
-    .panel {
-        padding: 12px;
-    }
-
-    .vote-grid,
-    .admin-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-.vote-grid,
-.admin-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-}
-
-/* ===== そうじマップ用の追加(SUPER_NEKOの見た目に合わせています) ===== */
-[hidden] { display: none !important; }
-
-/* 左メニュー(今いるページを強調) */
-.menu a.current { color: yellow; }
-.menu a.current::before { content: "▶ "; }
-
-/* お知らせ(設定やログインのエラー) */
-.alert {
-    margin: 12px 0;
-    padding: 10px;
-    border: 2px solid #ff6666;
-    color: #ff8888;
-}
-
-/* 名前の入力欄とログアウト */
-.who { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.who input { flex: 1 1 200px; width: auto; max-width: none; }
-.who button { margin: 0; }
-.mypts { margin: 10px 0 0; color: yellow; font-weight: bold; }
-
-/* 場所のマップ */
-.board {
-    width: 50%;
-    margin: 0 auto 8px;
-    padding: 2px;
-    border: 1px solid lime;
-    color: yellow;
-    font-size: 12px;
-    text-align: center;
-}
-.grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 2px solid lime;
-    background-color: #050505;
-}
-.cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    aspect-ratio: 1 / 1;
-    margin: 0;
-    padding: 2px;
-    border: 1px solid #398d39;
-    background-color: #050505;
-    color: lime;
-}
-.cell:hover { border-color: yellow; }
-.cell small { color: aqua; font-size: 11px; }
-.cell .n { font-size: 18px; font-weight: bold; }
-.cell span, .cell small { padding: 0 3px; background-color: #000; }
-.cell.mine { box-shadow: inset 0 0 0 3px aqua; }
-.cell.blue { background: repeating-linear-gradient(135deg, #4aa3ff 0 2px, transparent 2px 7px); }
-.cell.pink { background: repeating-linear-gradient(135deg, #ff4fa3 0 3px, transparent 3px 7px); }
-.cell.blue, .cell.pink { border-color: lime; }
-.chk { color: yellow !important; font-weight: bold; }
-
-/* 凡例 */
-.legend p { margin: 2px 0; }
-.k { display: inline-block; width: 28px; margin-left: 4px; border-top: 5px solid; vertical-align: middle; }
-.k.b { border-color: #4aa3ff; }
-.k.p { border-color: #ff4fa3; }
-
-.last { margin-top: 10px; color: yellow; }
-tr.me td { color: yellow; font-weight: bold; }
-label.field { display: block; margin: 10px 0; }
-
-.grid { max-width: 520px; margin-left: auto; margin-right: auto; }
-.board { max-width: 260px; }
-
-@media (max-width: 760px) {
-    .menu .side-note, .menu .small { display: none; }
-    .menu h2 { margin: 0; }
-}
-
-@media (max-width: 760px) {
-    .cell .n { font-size: 15px; }
-}
+/* ---- 統合版(v3)で追加 ---- */
+nav{flex-wrap:wrap}
+nav button{flex:1 1 auto;min-width:0;font-size:.9rem;padding:10px 6px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;margin:14px 0}
+.panel h2{margin-top:0}
+.field{display:block;margin:8px 0;font-size:.9rem}
+.field input,.field select,select#candidateSelect{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+tr.me td{font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row .act{margin-top:0;white-space:nowrap}
+.small{color:var(--sub);font-size:.8rem}
+.empty{color:var(--sub)}
+.act.danger{border-color:var(--pink);color:var(--pink)}
+.act:disabled{opacity:.5;cursor:not-allowed}
+.last{color:var(--accent);font-weight:600;margin-top:8px}
