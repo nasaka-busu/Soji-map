@@ -32,6 +32,11 @@ function showBanner(msg) { $("banner").textContent = msg; $("banner").hidden = f
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function nameOf(uid) { return state.users[uid] ? state.users[uid].name : "(退会済み)"; }
 function byName(a, b) { return a[1].name.localeCompare(b[1].name, "ja"); }
+// 名前やポイントが欠けている古いデータも、安全に扱えるように整える
+function normUser(d) {
+  d = d || {};
+  return { name: d.name || "名無し", points: d.points || 0, exemptions: d.exemptions || 0 };
+}
 function myUser() { return state.users[me.id] || { points: 0, exemptions: 0 }; }
 
 // ===== ポイント計算(画面に依存しない部分) =====
@@ -72,7 +77,7 @@ function startListening() {
   const fail = e => say("通信エラー: " + e.message);
   db.collection("blocks").onSnapshot(s => { state.blocks = {}; s.forEach(d => state.blocks[d.id] = d.data()); render(); }, fail);
   db.collection("votes").onSnapshot(s => { state.votes = s.docs.map(d => d.data()); render(); }, fail);
-  db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = d.data()); render(); }, fail);
+  db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = normUser(d.data())); render(); }, fail);
   db.collection("personVotes").onSnapshot(s => { state.personVotes = {}; s.forEach(d => state.personVotes[d.id] = d.data()); render(); }, fail);
   db.collection("meta").doc("round").onSnapshot(d => {
     state.meta = d.exists ? { number: d.data().number || 1, lastResult: d.data().lastResult || "" } : { number: 1, lastResult: "" };
@@ -86,7 +91,7 @@ function startLogs() {
     .onSnapshot(s => { state.logs = s.docs.map(d => d.data()); render(); }, e => say("履歴を読み込めません: " + e.message));
 }
 const logRef = () => db.collection("logs").doc();
-const logEntry = (person, detail) => ({ date: Date.now(), person, detail });
+const logEntry = (person, detail) => ({ date: Date.now(), person: String(person || "名無し"), detail: String(detail || "") });
 
 async function ensureUser(user) {
   try {
@@ -115,6 +120,7 @@ if (!configured) {
 
   auth.onAuthStateChanged(async user => {
     $("login").hidden = !!user;
+    $("tabs").hidden = !user;
     $("app").hidden = !user;
     if (user) {
       me.id = user.uid;
@@ -151,7 +157,7 @@ $("name").addEventListener("change", async e => {
     await db.runTransaction(async tx => {
       const ref = db.collection("users").doc(me.id);
       const s = await tx.get(ref);
-      const u = s.exists ? s.data() : {};
+      const u = normUser(s.data());
       tx.set(ref, { name: nm, points: u.points || 0, exemptions: u.exemptions || 0 });
     });
     me.name = nm; say("表示名を変更しました");
@@ -218,7 +224,7 @@ function build(id, handler, mode) {
   const pinks = mode === "result" ? pinkSet() : null;
   names.forEach(nm => {
     const b = document.createElement("button");
-    const d = days(nm), dt = d === null ? "記録なし" : d + "日";
+    const d = days(nm), dt = d === null ? "未記録" : d + "日";
     const mine = mode === "vote" && voted(nm);
     b.className = "cell" + (mode === "result" ? " " + level(nm, pinks) : "") + (mine ? " mine" : "");
     b.setAttribute("aria-label", nm + "ブロック" + (mine ? "(投票済み。タップで取り消し)" : ""));
@@ -281,15 +287,15 @@ function renderAdmin() {
   $("finishRoundBtn").disabled = roundVotes().length === 0;
   fillSelect($("adjustPerson"), people, "参加者がいません");
   $("peopleAdmin").innerHTML = people.length ? people.map(([id, u]) => `
-    <div class="row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
-    <button class="act danger" data-remove="${esc(id)}">削除</button></div>`).join("")
+    <div class="person-row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
+    <button class="retro danger" data-remove="${esc(id)}">削除</button></div>`).join("")
     : '<p class="empty">参加者はまだいません。</p>';
   $("exemptionAdmin").innerHTML = people.length ? people.map(([id, u]) => `
-    <div class="row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
-    <button class="act" data-use="${esc(id)}" ${(u.exemptions || 0) < 1 ? "disabled" : ""}>免除を1回使用</button></div>`).join("")
+    <div class="person-row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
+    <button class="retro" data-use="${esc(id)}" ${(u.exemptions || 0) < 1 ? "disabled" : ""}>免除を1回使用</button></div>`).join("")
     : '<p class="empty">参加者がいません。</p>';
   $("historyList").innerHTML = state.logs.length ? state.logs.map(l => `
-    <div class="row"><span>${esc(l.person)}:${esc(l.detail)}</span>
+    <div class="person-row"><span>${esc(l.person)}:${esc(l.detail)}</span>
     <span class="small">${new Date(l.date).toLocaleString("ja-JP")}</span></div>`).join("")
     : '<p class="empty">履歴はありません。</p>';
 }
@@ -327,7 +333,7 @@ async function vote(nm) {
     await db.runTransaction(async tx => {
       const ref = db.collection("users").doc(me.id);
       const s = await tx.get(ref);
-      const u = s.exists ? s.data() : { name: me.name || "名無し", points: 0, exemptions: 0 };
+      const u = normUser(s.exists ? s.data() : { name: me.name });
       const n = addPoints(u, 1);
       reached = n.reached;
       tx.set(db.collection("votes").doc(nm + "_" + me.id), { blockId: nm, userId: me.id, createdAt: Date.now() });
@@ -345,7 +351,7 @@ async function cancelVote(nm) {
       const s = await tx.get(ref);
       tx.delete(db.collection("votes").doc(nm + "_" + me.id));
       if (s.exists && (s.data().points || 0) >= 1) {
-        const u = s.data();
+        const u = normUser(s.data());
         tx.set(ref, { name: u.name, points: u.points - 1, exemptions: u.exemptions || 0 });
         deducted = true;
       }
@@ -382,7 +388,7 @@ async function finishRound() {
       const usnaps = await Promise.all(ids.map(id => tx.get(db.collection("users").doc(id))));
       const vsnaps = await Promise.all(ids.map(id => tx.get(db.collection("personVotes").doc(id))));
       const users = {};
-      usnaps.forEach(s => { if (s.exists) users[s.id] = { ...s.data() }; });
+      usnaps.forEach(s => { if (s.exists) users[s.id] = normUser(s.data()); });
       const votes = [];
       vsnaps.forEach(s => {
         if (s.exists && s.data().round === number && users[s.id] && users[s.data().to]) votes.push({ from: s.id, to: s.data().to });
@@ -416,7 +422,7 @@ async function adjustPoints() {
       const ref = db.collection("users").doc(uid);
       const s = await tx.get(ref);
       if (!s.exists) throw new Error("参加者が見つかりません");
-      const u = s.data(); name = u.name;
+      const u = normUser(s.data()); name = u.name;
       const n = addPoints(u, amount);
       tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions });
       if (n.reached) tx.set(logRef(), logEntry(u.name, `${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`));
@@ -436,8 +442,8 @@ async function useExemption(uid) {
       const ref = db.collection("users").doc(uid);
       const s = await tx.get(ref);
       if (!s.exists || (s.data().exemptions || 0) < 1) throw new Error("免除が残っていません");
-      const u = s.data();
-      tx.set(ref, { name: u.name, points: u.points || 0, exemptions: u.exemptions - 1 });
+      const u = normUser(s.data());
+      tx.set(ref, { name: u.name, points: u.points, exemptions: u.exemptions - 1 });
       tx.set(logRef(), logEntry(u.name, "掃除一回免除を使用"));
     });
     say(u0.name + "さんの免除を1回使用しました");
@@ -483,6 +489,14 @@ async function clean(nm) {
   } catch (e) { say("保存に失敗しました: " + e.message); }
 }
 
+// ----- 時計 -----
+function startClock() {
+  const el = $("clock");
+  const tick = () => { el.textContent = `現在時刻は、${new Date().toLocaleTimeString("ja-JP")} だお。`; };
+  tick();
+  setInterval(tick, 1000);
+}
+
 // ----- ボタンの登録 -----
 document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => showTab(btn.dataset.tab));
 $("personVoteBtn").onclick = votePerson;
@@ -495,4 +509,131 @@ $("peopleAdmin").addEventListener("click", e => {
 $("exemptionAdmin").addEventListener("click", e => {
   const b = e.target.closest("[data-use]"); if (b) useExemption(b.dataset.use);
 });
+startClock();
 render();
+
+
+// ===== 隠し機能: 逆ポーランド記法(RPN)電卓 =====
+// コナミコマンド(↑↑↓↓←→←→BA)を入力すると開く。スマホでは、画面を ↑↑↓↓←→←→ の順にスワイプ
+(function () {
+  const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  const SWIPES = CODE.slice(0, 8), MIN_SWIPE = 40;
+  const box = $("rpn"), stackEl = $("rpn-stack"), entryEl = $("rpn-entry"), msgEl = $("rpn-msg");
+  let stack = [], entry = "";
+
+  const bin = {
+    "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b,
+    "/": (a, b) => { if (b === 0) throw "0では割れません"; return a / b; },
+    "^": (a, b) => Math.pow(a, b)
+  };
+  const keys = [
+    ["AC", "ac"], ["⌫", "back"], ["DROP", "drop"], ["SWAP", "swap"],
+    ["7"], ["8"], ["9"], ["÷", "/", "op"],
+    ["4"], ["5"], ["6"], ["×", "*", "op"],
+    ["1"], ["2"], ["3"], ["−", "-", "op"],
+    ["0"], ["."], ["√", "sqrt"], ["^", "^", "op"],
+    ["ENTER", "enter", "op wide"], ["+", "+", "op"]
+  ];
+  const fmt = n => String(parseFloat(n.toPrecision(12)));
+
+  function draw() {
+    const rows = [];
+    for (let i = 4; i >= 1; i--) {
+      const v = stack[stack.length - i];
+      rows.push(`<div class="row"><span>${i}:</span><b>${v === undefined ? "" : fmt(v)}</b></div>`);
+    }
+    stackEl.innerHTML = rows.join("");
+    entryEl.textContent = entry || "0";
+  }
+  function commit() {
+    if (entry && entry !== ".") stack.push(Number(entry));
+    entry = "";
+  }
+  function press(k) {
+    msgEl.textContent = "";
+    try {
+      if (/^[0-9]$/.test(k)) {
+        if (entry.replace(".", "").length < 15) entry = entry === "0" ? k : entry + k;
+      } else if (k === ".") {
+        if (!entry.includes(".")) entry = (entry || "0") + ".";
+      } else if (k === "enter") {
+        if (entry) commit(); else if (stack.length) stack.push(stack[stack.length - 1]);
+      } else if (k === "back") {
+        entry = entry.slice(0, -1);
+      } else if (k === "ac") {
+        stack = []; entry = "";
+      } else if (k === "drop") {
+        if (entry) entry = ""; else stack.pop();
+      } else if (k === "swap") {
+        commit();
+        if (stack.length < 2) throw "数が2つ必要です";
+        stack.push(stack.pop(), stack.pop());
+      } else if (k === "sqrt") {
+        commit();
+        if (!stack.length) throw "数が1つ必要です";
+        const a = stack.pop();
+        if (a < 0) { stack.push(a); throw "負の数の平方根は計算できません"; }
+        stack.push(Math.sqrt(a));
+      } else if (bin[k]) {
+        commit();
+        if (stack.length < 2) throw "数が2つ必要です";
+        const b = stack.pop(), a = stack.pop();
+        let r;
+        try { r = bin[k](a, b); } catch (e) { stack.push(a, b); throw e; }
+        if (!isFinite(r)) { stack.push(a, b); throw "計算できません"; }
+        stack.push(r);
+      }
+    } catch (e) { msgEl.textContent = typeof e === "string" ? e : "エラー"; }
+    draw();
+  }
+
+  const keyEl = $("rpn-keys");
+  keys.forEach(([label, k, cls]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = () => press(k || label);
+    keyEl.appendChild(b);
+  });
+
+  function open() { stack = []; entry = ""; msgEl.textContent = ""; draw(); box.hidden = false; $("rpn-close").focus(); }
+  function close() { box.hidden = true; }
+  $("rpn-close").onclick = close;
+  box.addEventListener("click", e => { if (e.target === box) close(); });
+
+  // 電卓が開いている間のキーボード操作
+  document.addEventListener("keydown", e => {
+    if (box.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    let k = null;
+    if (/^[0-9]$/.test(e.key) || ("+-*/^.".includes(e.key) && e.key.length === 1)) k = e.key;
+    else if (e.key === "Enter" || e.key === " ") k = "enter";
+    else if (e.key === "Backspace") k = "back";
+    else if (e.key === "Escape") { close(); e.preventDefault(); return; }
+    else if (e.key === "Tab") return;
+    if (k) { e.preventDefault(); press(k); }
+  });
+
+  // 起動: コナミコマンド(キーボード)
+  let seq = 0;
+  document.addEventListener("keydown", e => {
+    if (!box.hidden) { seq = 0; return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    seq = k === CODE[seq] ? seq + 1 : (k === CODE[0] ? 1 : 0);
+    if (seq === CODE.length) { seq = 0; open(); }
+  });
+
+  // 起動: スワイプ版(スマホ用)
+  let sx = 0, sy = 0, sw = 0;
+  document.addEventListener("touchstart", e => {
+    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE) return; // タップは無視(順番はリセットしない)
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "ArrowRight" : "ArrowLeft") : (dy > 0 ? "ArrowDown" : "ArrowUp");
+    if (!box.hidden) { sw = 0; return; }
+    sw = d === SWIPES[sw] ? sw + 1 : (d === SWIPES[0] ? 1 : 0);
+    if (sw === SWIPES.length) { sw = 0; open(); }
+  }, { passive: true });
+})();
