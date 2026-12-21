@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUPER_NEKO.exe - 管理画面</title>
+<style>
+/*
+ * SUPER_NEKO.exe 共通スタイル
+ * 元ページの黒背景・ライム色・蛍光ネオンの雰囲気を引き継いでいます。
+ */
+
+* {
+    box-sizing: border-box;
+    font-family: "MS Gothic", "ＭＳ ゴシック", monospace !important;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: black;
+    color: lime;
+}
+
+/* ページ上部のタイトル */
+.banner {
+    margin: 14px;
+    padding: 18px;
+    border: 5px double lime;
+    color: yellow;
+    font-size: clamp(22px, 4vw, 32px);
+    text-align: center;
+}
+
+.header {
+    padding: 10px;
+    color: #ffdd55;
+    font-size: clamp(22px, 4vw, 36px);
+    text-align: center;
+    text-shadow:
+        0 0 5px #ffdd55,
+        0 0 15px #ffaa00;
+    animation: flicker 3.5s infinite;
+}
+
+@keyframes flicker {
+    0%, 4%, 10%, 40%, 44%, 70%, 74%, 100% {
+        opacity: 1;
+    }
+
+    2%, 8%, 42%, 72% {
+        opacity: 0.25;
+    }
+}
+
+/* 左側メニューと本文 */
+.layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 12px;
+}
+
+.menu {
+    position: sticky;
+    top: 12px;
+    flex: 0 0 180px;
+    padding: 14px;
+    border: 2px solid lime;
+    background-color: #151515;
+    box-shadow: 5px 5px 10px lime;
+}
+
+.menu h2 {
+    font-size: 18px;
+}
+
+.menu a {
+    display: block;
+    margin: 14px 0;
+    color: aqua;
+    text-decoration: none;
+}
+
+.menu a:hover {
+    color: yellow;
+    transform: translateX(4px);
+}
+
+.side-note {
+    margin-top: 24px;
+    padding: 14px;
+    border: 1px dashed lime;
+    color: yellow;
+    text-align: center;
+}
+
+.main {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 12px;
+}
+
+.ticker {
+    padding: 9px;
+    border-top: 1px dashed lime;
+    border-bottom: 1px dashed lime;
+    color: yellow;
+    text-align: center;
+}
+
+.clock {
+    color: aqua;
+    text-align: right;
+}
+
+/* 各コンテンツの枠 */
+.panel {
+    margin: 18px 0;
+    padding: 18px;
+    border: 2px solid lime;
+    background-color: #050505;
+    box-shadow: 0 0 8px #174b17;
+}
+
+h1 {
+    padding: 10px;
+    border: 2px solid cyan;
+    background-color: black;
+    color: aqua;
+    font-size: 22px;
+}
+
+h2 {
+    color: #ffdf66;
+    font-size: 18px;
+}
+
+.subpanel {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px dashed #5b9b5b;
+}
+
+/* 入力欄 */
+label {
+    display: block;
+    margin: 10px 0;
+}
+
+input,
+select {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin-top: 5px;
+    padding: 9px;
+    border: 1px solid lime;
+    background-color: #111;
+    color: lime;
+}
+
+/* ボタン */
+button {
+    margin: 8px 6px 8px 0;
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.retro {
+    padding: 10px 18px;
+    border: 1.5px solid lime;
+    background-color: black;
+    color: lime;
+    font-weight: bold;
+}
+
+.retro:hover:not(:disabled) {
+    background-color: lime;
+    color: black;
+}
+
+.secondary {
+    border-color: aqua;
+    color: aqua;
+}
+
+.danger {
+    border-color: #ff6666;
+    color: #ff8888;
+}
+
+/* 表・一覧 */
+table {
+    width: 100%;
+    margin: 10px 0;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 8px;
+    border: 1px solid #398d39;
+    text-align: left;
+}
+
+th {
+    background-color: #101a10;
+    color: aqua;
+}
+
+.person-row,
+.history-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 0;
+    border-bottom: 1px dotted #397739;
+}
+
+.person-row button {
+    margin: 2px;
+}
+
+.small {
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.85;
+}
+
+.message {
+    min-height: 1.2em;
+    color: yellow;
+}
+
+.empty {
+    padding: 10px 0;
+    opacity: 0.7;
+}
+
+/* フッター */
+.footer {
+    margin-top: 24px;
+    padding: 10px;
+    background-color: lime;
+    color: black;
+    text-align: center;
+}
+
+/* 画面幅が狭い場合は縦並びにします。 */
+@media (max-width: 760px) {
+    .layout {
+        display: block;
+    }
+
+    .menu {
+        position: static;
+        width: auto;
+    }
+
+    .menu a {
+        display: inline-block;
+        margin-right: 12px;
+    }
+
+    .main {
+        padding: 4px 0;
+    }
+
+    .panel {
+        padding: 12px;
+    }
+
+    .vote-grid,
+    .admin-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.vote-grid,
+.admin-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+/* ===== そうじマップ用の追加(SUPER_NEKOの見た目に合わせています) ===== */
+[hidden] { display: none !important; }
+
+/* 左メニュー(今いるページを強調) */
+.menu a.current { color: yellow; }
+.menu a.current::before { content: "▶ "; }
+
+/* お知らせ(設定やログインのエラー) */
+.alert {
+    margin: 12px 0;
+    padding: 10px;
+    border: 2px solid #ff6666;
+    color: #ff8888;
+}
+
+/* 名前の入力欄とログアウト */
+.who { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.who input { flex: 1 1 200px; width: auto; max-width: none; }
+.who button { margin: 0; }
+.mypts { margin: 10px 0 0; color: yellow; font-weight: bold; }
+
+/* 場所のマップ */
+.board {
+    width: 50%;
+    margin: 0 auto 8px;
+    padding: 2px;
+    border: 1px solid lime;
+    color: yellow;
+    font-size: 12px;
+    text-align: center;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 2px solid lime;
+    background-color: #050505;
+}
+.cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid #398d39;
+    background-color: #050505;
+    color: lime;
+}
+.cell:hover { border-color: yellow; }
+.cell small { color: aqua; font-size: 11px; }
+.cell .n { font-size: 18px; font-weight: bold; }
+.cell span, .cell small { padding: 0 3px; background-color: #000; }
+.cell.mine { box-shadow: inset 0 0 0 3px aqua; }
+.cell.blue { background: repeating-linear-gradient(135deg, #4aa3ff 0 2px, transparent 2px 7px); }
+.cell.pink { background: repeating-linear-gradient(135deg, #ff4fa3 0 3px, transparent 3px 7px); }
+.cell.blue, .cell.pink { border-color: lime; }
+.chk { color: yellow !important; font-weight: bold; }
+
+/* 凡例 */
+.legend p { margin: 2px 0; }
+.k { display: inline-block; width: 28px; margin-left: 4px; border-top: 5px solid; vertical-align: middle; }
+.k.b { border-color: #4aa3ff; }
+.k.p { border-color: #ff4fa3; }
+
+.last { margin-top: 10px; color: yellow; }
+tr.me td { color: yellow; font-weight: bold; }
+label.field { display: block; margin: 10px 0; }
+
+.grid { max-width: 520px; margin-left: auto; margin-right: auto; }
+.board { max-width: 260px; }
+
+@media (max-width: 760px) {
+    .menu .side-note, .menu .small { display: none; }
+    .menu h2 { margin: 0; }
+}
+
+@media (max-width: 760px) {
+    .cell .n { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<div class="banner">★SUPER_NEKO.exe × そうじマップ！！★</div>
+<header class="header">&lt;&lt;&lt; 管理者専用ページ &gt;&gt;&gt;</header>
+
+<div class="layout">
+  <nav class="menu" id="menu" hidden></nav>
+
+  <main class="main">
+    <div class="ticker">★ 場所投票は +1pt ／ 最多票の人は +5pt ／ 50pt到達で掃除一回免除 ★</div>
+    <p id="clock" class="clock"></p>
+
+    <div class="alert" id="banner" hidden>Firebaseの設定がまだです。common.js の先頭にある firebaseConfig の apiKey を、自分のプロジェクトの値に書き換えてください。</div>
+    <div class="message" id="toast" aria-live="polite"></div>
+
+    <section class="panel" id="login" hidden>
+      <h1>ログイン</h1>
+      <p>Googleアカウントでログインして使います。初めてログインすると、自動で参加者に登録されます。一度ログインすれば、他のページでもそのまま使えます。</p>
+      <button class="retro" id="btn-login">Googleでログイン</button>
+    </section>
+
+    <div id="app" hidden>
+      <div class="who">
+        <label style="margin:0;flex:1 1 200px">表示名
+          <input id="name" type="text" maxlength="20" placeholder="表示名" aria-label="表示名">
+        </label>
+        <button class="retro secondary" id="btn-logout">ログアウト</button>
+      </div>
+      <p class="mypts" id="pts">0 pt</p>
+
+      <section class="panel" id="denied" hidden>
+        <h1>管理者専用です</h1>
+        <p>このページは、管理者として登録されたアカウントだけが使えます。</p>
+      </section>
+
+      <section class="panel" id="adminBody" hidden>
+        <h1>管理画面</h1>
+
+        <div class="subpanel">
+          <h2>ラウンドの締め切り</h2>
+          <p class="small">「投票所」の今回の投票を締め切って、ポイントを反映します。最多票の人に +5pt、投票した人全員に +1pt です(同票は全員)。</p>
+          <div id="adminRound"></div>
+          <button class="retro secondary" id="finishRoundBtn">投票を締め切って結果を確定</button>
+        </div>
+
+        <div class="subpanel">
+          <h2>掃除が終わったブロックをタップ</h2>
+          <div class="board">黒板・教卓</div>
+          <div class="grid" id="g-admin"></div>
+          <p class="small">タップすると、そのブロックの掃除日が今日になり、これまでの票は集計から外れます。</p>
+        </div>
+
+        <div class="subpanel">
+          <h2>参加者の管理</h2>
+          <p class="small">初めてログインした人が、自動で登録されます。削除すると、その人の今回の投票も取り消されます(その人が再びログインすると、0ptで登録し直されます)。</p>
+          <div id="peopleAdmin"></div>
+        </div>
+
+        <div class="subpanel">
+          <h2>ポイントの加減</h2>
+          <label class="field">対象者<select id="adjustPerson"></select></label>
+          <label class="field">加減する点数(整数)<input id="adjustAmount" type="number" value="1" step="1"></label>
+          <label class="field">理由(任意)<input id="adjustReason" type="text" maxlength="80" placeholder="例:当番ボーナス"></label>
+          <button class="retro" id="adjustBtn">ポイントを反映</button>
+        </div>
+
+        <div class="subpanel">
+          <h2>掃除免除の管理</h2>
+          <div id="exemptionAdmin"></div>
+        </div>
+
+        <div class="subpanel">
+          <h2>操作履歴</h2>
+          <button class="retro danger" id="clearHistoryBtn">履歴をすべて削除</button>
+          <div id="historyList"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      フッターが降った☂<br>
+      Copyright 2026
+    </footer>
+  </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/*
+ * SUPER_NEKO.exe × そうじマップ 共通処理
+ * 3つのページ(index / vote / admin)で共通の、ログイン・Firestoreとの同期・
+ * ポイント計算・場所の集計・メニューをまとめています。
+ * 各ページの js は、最後に boot({...}) を呼んで開始します。
+ */
+
+// ===== 設定 =====
+// apiKey だけ、Firebaseコンソールの値に書き換えてください(他の値もコンソールの表示と見比べて確認)
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "soji-map.firebaseapp.com",
+  projectId: "soji-map",
+  appId: "1:791879190531:web:1df919c600d2ebb43ea636"
+};
+const TOP_N = 3;          // ピンクにするブロック数(同票は全部ピンク)
+const STALE_DAYS = 7;     // 青にする放置日数
+const RESET_DAY = 4;      // 週の切り替え曜日(0=日, 1=月, 2=火, 3=水, 4=木, 5=金, 6=土)
+const EXEMPT_AT = 50;     // この点数で掃除免除1回(Firestoreのルールにも 50 / 49 が書かれています)
+const ROUND_VOTER_PT = 1; // 人への投票: 投票した人に入る点数
+const ROUND_WIN_PT = 5;   // 人への投票: 最多票の人に入る点数
+// 場所への投票は +1pt 固定です(ルールの仕様)
+// ================
+
+const $ = id => document.getElementById(id);
+const names = [];
+for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) names.push("ABCD"[c] + (r + 1));
+
+const me = { id: "", name: "" };
+const state = {
+  blocks: {}, votes: [], users: {}, personVotes: {},
+  meta: { number: 1, lastResult: "" }, logs: []
+};
+const configured = firebaseConfig.apiKey !== "YOUR_API_KEY";
+let db = null, started = false, logsStarted = false;
+let isAdmin = false;
+let adminState = null;   // null=確認中, true=管理者, false=管理者ではない
+let PAGE = { id: "", listen: [] };
+
+function say(t) { $("toast").textContent = t; }
+function showBanner(msg) { $("banner").textContent = msg; $("banner").hidden = false; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function nameOf(uid) { return state.users[uid] ? state.users[uid].name : "(退会済み)"; }
+function byName(a, b) { return a[1].name.localeCompare(b[1].name, "ja"); }
+// 名前やポイントが欠けている古いデータも、安全に扱えるように整える
+function normUser(d) {
+  d = d || {};
+  return { name: d.name || "名無し", points: d.points || 0, exemptions: d.exemptions || 0 };
+}
+function myUser() { return state.users[me.id] || { points: 0, exemptions: 0 }; }
+
+// ===== メニュー(ページ間の移動) =====
+const PAGES = [
+  { id: "index", label: "場所投票" },
+  { id: "vote", label: "投票所" },
+  { id: "admin", label: "管理画面", adminOnly: true }
+];
+// 1ファイル版(○○_single.html)でも、同じ名前のページ同士でつながるようにします
+const PAGE_SUFFIX = /_single\.html$/.test(location.pathname) ? "_single" : "";
+
+function buildMenu() {
+  $("menu").innerHTML = "<h2>&lt;&lt;メニュー&gt;&gt;</h2>"
+    + PAGES.map(p => `<a id="menu-${p.id}" href="${p.id}${PAGE_SUFFIX}.html" class="${p.id === PAGE.id ? "current" : ""}"${p.adminOnly ? " hidden" : ""}>${p.label}</a>`).join("")
+    + '<div class="side-note">SYSTEM<br>ONLINE...</div>'
+    + '<p class="small">データはクラウド(Firestore)に保存され、みんなで共有されます。</p>';
+}
+
+// ===== ポイント計算(画面に依存しない部分) =====
+// 点数を加減します。EXEMPT_AT 以上になったら免除を1回付けて 0pt に戻します(0未満は0で止めます)
+function addPoints(u, amount) {
+  let points = Math.max(0, (u.points || 0) + amount);
+  let exemptions = u.exemptions || 0;
+  let reached = 0;
+  if (points >= EXEMPT_AT) { reached = points; exemptions += 1; points = 0; }
+  return { points, exemptions, reached };
+}
+
+// ラウンドの集計。users: {uid:{name,points,exemptions}}, votes: [{from,to}]
+function computeRound(users, votes) {
+  const counts = {};
+  Object.keys(users).forEach(id => counts[id] = 0);
+  votes.forEach(v => { counts[v.to] += 1; });
+  const max = Math.max(0, ...Object.values(counts));
+  const winners = max > 0 ? Object.keys(counts).filter(id => counts[id] === max) : [];
+  const next = {}, touched = new Set(), logs = [];
+  Object.keys(users).forEach(id => { next[id] = { ...users[id] }; });
+  const give = (id, amount, reason) => {
+    const n = addPoints(next[id], amount);
+    next[id] = { ...next[id], points: n.points, exemptions: n.exemptions };
+    touched.add(id);
+    if (n.reached) logs.push([next[id].name, `${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`]);
+    logs.push([next[id].name, `+${amount}pt ${reason}`]);
+  };
+  votes.forEach(v => give(v.from, ROUND_VOTER_PT, "投票参加"));
+  winners.forEach(id => give(id, ROUND_WIN_PT, "最多票ボーナス"));
+  return { counts, winners, next, touched: [...touched], logs };
+}
+
+// ===== Firestore =====
+function startListening() {
+  if (started) return;
+  started = true;
+  const fail = e => say("通信エラー: " + e.message);
+  const want = n => PAGE.listen.includes(n);
+  if (want("blocks")) db.collection("blocks").onSnapshot(s => { state.blocks = {}; s.forEach(d => state.blocks[d.id] = d.data()); refresh(); }, fail);
+  if (want("votes")) db.collection("votes").onSnapshot(s => { state.votes = s.docs.map(d => d.data()); refresh(); }, fail);
+  if (want("users")) db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = normUser(d.data())); refresh(); }, fail);
+  if (want("personVotes")) db.collection("personVotes").onSnapshot(s => { state.personVotes = {}; s.forEach(d => state.personVotes[d.id] = d.data()); refresh(); }, fail);
+  if (want("meta")) db.collection("meta").doc("round").onSnapshot(d => {
+    state.meta = d.exists ? { number: d.data().number || 1, lastResult: d.data().lastResult || "" } : { number: 1, lastResult: "" };
+    refresh();
+  }, fail);
+}
+function startLogs() {
+  if (logsStarted || !PAGE.listen.includes("logs")) return;
+  logsStarted = true;
+  db.collection("logs").orderBy("date", "desc").limit(30)
+    .onSnapshot(s => { state.logs = s.docs.map(d => d.data()); refresh(); }, e => say("履歴を読み込めません: " + e.message));
+}
+const logRef = () => db.collection("logs").doc();
+const logEntry = (person, detail) => ({ date: Date.now(), person: String(person || "名無し"), detail: String(detail || "") });
+
+async function ensureUser(user) {
+  try {
+    const ref = db.collection("users").doc(user.uid);
+    const snap = await ref.get();
+    if (snap.exists) {
+      me.name = snap.data().name || "";
+    } else {
+      me.name = (user.displayName || (user.email || "").split("@")[0] || "名無し").slice(0, 20);
+      await ref.set({ name: me.name, points: 0, exemptions: 0 });
+    }
+    $("name").value = me.name;
+  } catch (e) {
+    say("参加者の登録に失敗しました: " + e.message);
+  }
+}
+
+// 画面の共通部分(ポイント表示)を更新して、ページごとの描画を呼ぶ
+function refresh() {
+  const u = myUser();
+  $("pts").textContent = (u.points || 0) + " pt / 免除" + (u.exemptions || 0) + "回";
+  if (typeof renderPage === "function") renderPage();
+}
+
+// ===== 管理者 =====
+// 管理者は Firestore の admins コレクション(ドキュメントID=メールアドレス)で決まります。
+// ここでの判定は表示の切り替え用で、実際の制限は Firestore のルールが行います。
+function setAdmin(v) {
+  isAdmin = v;
+  adminState = v;
+  $("menu-admin").hidden = !v;
+  if (v) startLogs();
+  refresh();
+}
+function checkAdmin(user) {
+  adminState = null; isAdmin = false;
+  if (!user.email) { setAdmin(false); return; }
+  db.collection("admins").doc(user.email).get()
+    .then(d => setAdmin(d.exists))
+    .catch(() => setAdmin(false));
+}
+
+function ready() {
+  if (!db) { say("先にFirebaseを設定してください"); return false; }
+  if (!me.id) { say("ログイン中です。少し待ってからもう一度押してください"); return false; }
+  return true;
+}
+function needAdmin() {
+  if (!db || !isAdmin) { say("この操作は、管理者だけができます"); return false; }
+  return true;
+}
+
+// 選択肢を作り直しても、選んでいた値は残す
+function fillSelect(sel, entries, emptyText) {
+  const cur = sel.value;
+  sel.innerHTML = entries.length
+    ? entries.map(([id, u]) => `<option value="${esc(id)}">${esc(u.name)}</option>`).join("")
+    : `<option value="">${emptyText}</option>`;
+  if (entries.some(([id]) => id === cur)) sel.value = cur;
+}
+
+// 今回のラウンドの有効な投票
+function roundVotes() {
+  const n = state.meta.number;
+  return Object.entries(state.personVotes)
+    .filter(([from, v]) => v.round === n && state.users[from] && state.users[v.to])
+    .map(([from, v]) => ({ from, to: v.to }));
+}
+
+// ===== 場所の集計 =====
+function periodStart() {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() - RESET_DAY + 7) % 7)); // 直近の切り替え曜日の0時
+  return d.getTime();
+}
+function cleanedAt(nm) { return (state.blocks[nm] && state.blocks[nm].lastCleanedAt) || 0; }
+function since(nm) { return Math.max(periodStart(), cleanedAt(nm)); }
+function count(nm) { return state.votes.filter(v => v.blockId === nm && v.createdAt > since(nm)).length; }
+function voted(nm) { return !!me.id && state.votes.some(v => v.blockId === nm && v.userId === me.id && v.createdAt > since(nm)); }
+function days(nm) {
+  const t = cleanedAt(nm);
+  return t ? Math.floor((Date.now() - t) / 86400000) : null;
+}
+// 今期の票数。掃除済みにしても減らない(順位の決定用)
+function periodCount(nm) { return state.votes.filter(v => v.blockId === nm && v.createdAt > periodStart()).length; }
+// ピンク候補: 今期の票数が上位 TOP_N 位以内のブロック(同票は全部含む)
+function pinkSet() {
+  const counts = names.map(periodCount).filter(c => c > 0).sort((a, b) => b - a);
+  if (!counts.length) return new Set();
+  const threshold = counts[Math.min(TOP_N, counts.length) - 1];
+  return new Set(names.filter(n => periodCount(n) >= threshold));
+}
+function level(nm, pinks) {
+  // 今期に掃除済みのブロックは、ピンクから外れる(次の順位のブロックは繰り上がらない)
+  if (pinks.has(nm) && cleanedAt(nm) < periodStart()) return "pink";
+  const d = days(nm);
+  if (d === null || d >= STALE_DAYS) return "blue";
+  return "";
+}
+
+// マップ(4×4)を描く。mode: "vote" / "result" / "admin"
+function build(id, handler, mode) {
+  const g = $(id); g.innerHTML = "";
+  const pinks = mode === "result" ? pinkSet() : null;
+  names.forEach(nm => {
+    const b = document.createElement("button");
+    const d = days(nm), dt = d === null ? "未記録" : d + "日";
+    const mine = mode === "vote" && voted(nm);
+    b.className = "cell" + (mode === "result" ? " " + level(nm, pinks) : "") + (mine ? " mine" : "");
+    b.setAttribute("aria-label", nm + "ブロック" + (mine ? "(投票済み。タップで取り消し)" : ""));
+    b.innerHTML = mode === "result"
+      ? `<small>${nm}</small><span class="n">${count(nm)}票</span><small>${dt}</small>`
+      : mode === "vote"
+        ? `<small>${nm}</small><span class="n">${count(nm)}</span>${mine ? '<small class="chk">✓投票済</small>' : ""}`
+        : `<small>${nm}</small><span class="n">${dt}</span>`;
+    b.onclick = () => handler(nm);
+    g.appendChild(b);
+  });
+}
+
+// ===== 時計 =====
+function startClock() {
+  const el = $("clock");
+  const tick = () => { el.textContent = `現在時刻は、${new Date().toLocaleTimeString("ja-JP")} だお。`; };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ===== 表示名の変更 =====
+$("name").addEventListener("change", async e => {
+  if (!db || !me.id) return;
+  const nm = e.target.value.trim().slice(0, 20);
+  if (!nm) { e.target.value = me.name; say("表示名を入力してください"); return; }
+  try {
+    await db.runTransaction(async tx => {
+      const ref = db.collection("users").doc(me.id);
+      const s = await tx.get(ref);
+      const u = normUser(s.data());
+      tx.set(ref, { name: nm, points: u.points, exemptions: u.exemptions });
+    });
+    me.name = nm; say("表示名を変更しました");
+  } catch (err) { say("変更に失敗しました: " + err.message); }
+});
+
+// ===== 開始(各ページの最後に呼びます) =====
+// page: { id: "index" | "vote" | "admin", listen: ["blocks","votes","users","personVotes","meta","logs"] }
+function boot(page) {
+  PAGE = page;
+  buildMenu();
+  startClock();
+  if (!configured) { $("banner").hidden = false; refresh(); return; }
+
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  const auth = firebase.auth();
+  auth.languageCode = "ja";
+  const provider = new firebase.auth.GoogleAuthProvider();
+
+  auth.onAuthStateChanged(async user => {
+    $("login").hidden = !!user;
+    $("menu").hidden = !user;
+    $("app").hidden = !user;
+    if (user) {
+      me.id = user.uid;
+      startListening();
+      checkAdmin(user);
+      await ensureUser(user);
+    } else {
+      me.id = ""; me.name = ""; $("name").value = "";
+      adminState = null; isAdmin = false;
+      $("menu-admin").hidden = true;
+    }
+    refresh();
+  });
+
+  $("btn-login").onclick = () => {
+    say("");
+    auth.signInWithPopup(provider).catch(e => {
+      if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
+      const hint = {
+        "auth/operation-not-allowed": "FirebaseコンソールのAuthenticationで、Googleログインを有効にしてください。",
+        "auth/unauthorized-domain": "Authenticationの設定の「承認済みドメイン」に、このサイトのドメインを追加してください。",
+        "auth/popup-blocked": "ブラウザのポップアップを許可して、もう一度押してください。"
+      }[e.code] || "";
+      showBanner("ログインに失敗しました(" + e.code + ")。" + hint);
+    });
+  };
+  $("btn-logout").onclick = () => auth.signOut();
+}
+</script>
+<script>
+/* 管理画面ページ(admin.html): 管理者だけが使えます */
+
+function renderPage() {
+  // 管理者の確認が終わるまでは、どちらも出さない
+  $("adminBody").hidden = adminState !== true;
+  $("denied").hidden = adminState !== false;
+  if (adminState !== true) return;
+
+  build("g-admin", clean, "admin");
+  const people = Object.entries(state.users).sort(byName);
+  $("adminRound").innerHTML = `<p class="small">第${state.meta.number}ラウンド / 投票済み:${roundVotes().length}人</p>`;
+  $("finishRoundBtn").disabled = roundVotes().length === 0;
+  fillSelect($("adjustPerson"), people, "参加者がいません");
+  $("peopleAdmin").innerHTML = people.length ? people.map(([id, u]) => `
+    <div class="person-row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
+    <button class="retro danger" data-remove="${esc(id)}">削除</button></div>`).join("")
+    : '<p class="empty">参加者はまだいません。</p>';
+  $("exemptionAdmin").innerHTML = people.length ? people.map(([id, u]) => `
+    <div class="person-row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
+    <button class="retro" data-use="${esc(id)}" ${(u.exemptions || 0) < 1 ? "disabled" : ""}>免除を1回使用</button></div>`).join("")
+    : '<p class="empty">参加者がいません。</p>';
+  $("historyList").innerHTML = state.logs.length ? state.logs.map(l => `
+    <div class="person-row"><span>${esc(l.person)}:${esc(l.detail)}</span>
+    <span class="small">${new Date(l.date).toLocaleString("ja-JP")}</span></div>`).join("")
+    : '<p class="empty">履歴はありません。</p>';
+}
+
+async function finishRound() {
+  if (!needAdmin()) return;
+  if (!confirm("投票を締め切って、ポイントを反映しますか?")) return;
+  let summary = "";
+  try {
+    await db.runTransaction(async tx => {
+      const mref = db.collection("meta").doc("round");
+      const ms = await tx.get(mref);
+      const number = ms.exists ? (ms.data().number || 1) : 1;
+      const ids = Object.keys(state.users);
+      const usnaps = await Promise.all(ids.map(id => tx.get(db.collection("users").doc(id))));
+      const vsnaps = await Promise.all(ids.map(id => tx.get(db.collection("personVotes").doc(id))));
+      const users = {};
+      usnaps.forEach(s => { if (s.exists) users[s.id] = normUser(s.data()); });
+      const votes = [];
+      vsnaps.forEach(s => {
+        if (s.exists && s.data().round === number && users[s.id] && users[s.data().to]) votes.push({ from: s.id, to: s.data().to });
+      });
+      if (!votes.length) throw new Error("今回の投票がありません");
+      const r = computeRound(users, votes);
+      r.touched.forEach(id => {
+        const u = r.next[id];
+        tx.set(db.collection("users").doc(id), { name: u.name, points: u.points, exemptions: u.exemptions || 0 });
+      });
+      r.logs.forEach(([person, detail]) => tx.set(logRef(), logEntry(person, detail)));
+      const winnerNames = r.winners.map(id => users[id].name).join("、");
+      summary = `第${number}ラウンド 最多票:${winnerNames}(各+${ROUND_WIN_PT}pt)/ 投票者${votes.length}人(各+${ROUND_VOTER_PT}pt)`;
+      tx.set(logRef(), logEntry("ラウンド", summary));
+      tx.set(mref, { number: number + 1, lastResult: summary });
+    });
+    say("ラウンドを確定しました。" + summary);
+  } catch (e) { say("確定に失敗しました: " + e.message); }
+}
+
+async function adjustPoints() {
+  if (!needAdmin()) return;
+  const uid = $("adjustPerson").value;
+  const amount = Number($("adjustAmount").value);
+  const reason = $("adjustReason").value.trim() || "管理者による調整";
+  if (!uid) { say("対象者を選んでください"); return; }
+  if (!Number.isInteger(amount) || amount === 0) { say("点数は0以外の整数で入力してください"); return; }
+  try {
+    let name = "";
+    await db.runTransaction(async tx => {
+      const ref = db.collection("users").doc(uid);
+      const s = await tx.get(ref);
+      if (!s.exists) throw new Error("参加者が見つかりません");
+      const u = normUser(s.data()); name = u.name;
+      const n = addPoints(u, amount);
+      tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions });
+      if (n.reached) tx.set(logRef(), logEntry(u.name, `${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`));
+      tx.set(logRef(), logEntry(u.name, `${amount > 0 ? "+" : ""}${amount}pt ${reason}`));
+    });
+    $("adjustReason").value = "";
+    say(name + "さんのポイントを変更しました");
+  } catch (e) { say("変更に失敗しました: " + e.message); }
+}
+
+async function useExemption(uid) {
+  if (!needAdmin()) return;
+  const u0 = state.users[uid];
+  if (!u0 || !confirm(`${u0.name}さんの掃除免除を1回使用済みにしますか?`)) return;
+  try {
+    await db.runTransaction(async tx => {
+      const ref = db.collection("users").doc(uid);
+      const s = await tx.get(ref);
+      if (!s.exists || (s.data().exemptions || 0) < 1) throw new Error("免除が残っていません");
+      const u = normUser(s.data());
+      tx.set(ref, { name: u.name, points: u.points, exemptions: u.exemptions - 1 });
+      tx.set(logRef(), logEntry(u.name, "掃除一回免除を使用"));
+    });
+    say(u0.name + "さんの免除を1回使用しました");
+  } catch (e) { say("操作に失敗しました: " + e.message); }
+}
+
+async function removePerson(uid) {
+  if (!needAdmin()) return;
+  const u = state.users[uid];
+  if (!u || !confirm(`${u.name}さんを参加者から削除しますか?\n今回の投票も取り消されます。`)) return;
+  try {
+    const b = db.batch();
+    b.delete(db.collection("users").doc(uid));
+    b.delete(db.collection("personVotes").doc(uid));
+    b.set(logRef(), logEntry(u.name, "参加者を削除"));
+    await b.commit();
+    say(u.name + "さんを削除しました");
+  } catch (e) { say("削除に失敗しました: " + e.message); }
+}
+
+async function clearHistory() {
+  if (!needAdmin()) return;
+  if (!confirm("操作履歴をすべて削除しますか?\nポイント・免除回数は残ります。")) return;
+  try {
+    const docs = (await db.collection("logs").get()).docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const b = db.batch();
+      docs.slice(i, i + 400).forEach(d => b.delete(d.ref));
+      await b.commit();
+    }
+    say("履歴を削除しました");
+  } catch (e) { say("削除に失敗しました: " + e.message); }
+}
+
+async function clean(nm) {
+  if (!needAdmin()) return;
+  try {
+    const b = db.batch();
+    b.set(db.collection("blocks").doc(nm), { lastCleanedAt: Date.now() });
+    b.set(logRef(), logEntry(nm + "ブロック", "掃除済みにしました"));
+    await b.commit();
+    say(nm + "を掃除済みにしました");
+  } catch (e) { say("保存に失敗しました: " + e.message); }
+}
+
+$("finishRoundBtn").onclick = finishRound;
+$("adjustBtn").onclick = adjustPoints;
+$("clearHistoryBtn").onclick = clearHistory;
+$("peopleAdmin").addEventListener("click", e => {
+  const b = e.target.closest("[data-remove]"); if (b) removePerson(b.dataset.remove);
+});
+$("exemptionAdmin").addEventListener("click", e => {
+  const b = e.target.closest("[data-use]"); if (b) useExemption(b.dataset.use);
+});
+boot({ id: "admin", listen: ["blocks", "users", "personVotes", "meta", "logs"] });
+</script>
+</body>
+</html>
