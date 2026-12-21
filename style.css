@@ -380,3 +380,8 @@ label.field { display: block; margin: 10px 0; }
 @media (max-width: 760px) {
     .cell .n { font-size: 15px; }
 }
+
+/* ---- 出退勤QR ---- */
+.qrbox { text-align: center; }
+#qrcode { display: inline-block; margin: 10px 0; padding: 12px; background: #fff; }
+#qrcode img, #qrcode canvas { display: block; }

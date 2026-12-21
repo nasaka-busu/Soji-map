@@ -1,7 +1,7 @@
 // ===== 設定 =====
 // apiKey だけ、Firebaseコンソールの値に書き換えてください(他の値もコンソールの表示と見比べて確認)
 const firebaseConfig = {
-  apiKey: "AIzaSyDdlgR4e4wW-IWSWn9GW12MfNc82OxzQhw",
+  apiKey: "YOUR_API_KEY",
   authDomain: "soji-map.firebaseapp.com",
   projectId: "soji-map",
   appId: "1:791879190531:web:1df919c600d2ebb43ea636"
@@ -12,6 +12,8 @@ const RESET_DAY = 4;      // 週の切り替え曜日(0=日, 1=月, 2=火, 3=水
 const EXEMPT_AT = 50;     // この点数で掃除免除1回(Firestoreのルールにも 50 / 49 が書かれています)
 const ROUND_VOTER_PT = 1; // 人への投票: 投票した人に入る点数
 const ROUND_WIN_PT = 5;   // 人への投票: 最多票の人に入る点数
+const ATTEND_PT = 1;      // 出勤の記録で入る点数
+const LEAVE_PT = 1;       // 退勤の記録で入る点数
 // 場所への投票は +1pt 固定です(ルールの仕様)
 // ================
 
@@ -22,10 +24,12 @@ for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) names.push("ABCD"[c] + (
 const me = { id: "", name: "" };
 const state = {
   blocks: {}, votes: [], users: {}, personVotes: {},
-  meta: { number: 1, lastResult: "" }, logs: []
+  meta: { number: 1, lastResult: "" }, logs: [],
+  studentNos: {}, myAtt: null, attendance: [], pendingIn: [], pendingOut: []
 };
 const configured = firebaseConfig.apiKey !== "YOUR_API_KEY";
 let db = null, started = false, logsStarted = false, isAdmin = false;
+let qrShown = null, myAttKey = "", myAttUnsub = null, attUnsub = null, pendingStarted = false, awarding = false, awardAgain = false;
 
 function say(t) { $("toast").textContent = t; }
 function showBanner(msg) { $("banner").textContent = msg; $("banner").hidden = false; }
@@ -35,7 +39,7 @@ function byName(a, b) { return a[1].name.localeCompare(b[1].name, "ja"); }
 // 名前やポイントが欠けている古いデータも、安全に扱えるように整える
 function normUser(d) {
   d = d || {};
-  return { name: d.name || "名無し", points: d.points || 0, exemptions: d.exemptions || 0 };
+  return { name: d.name || "名無し", points: d.points || 0, exemptions: d.exemptions || 0, studentNo: d.studentNo || null };
 }
 function myUser() { return state.users[me.id] || { points: 0, exemptions: 0 }; }
 
@@ -79,6 +83,7 @@ function startListening() {
   db.collection("votes").onSnapshot(s => { state.votes = s.docs.map(d => d.data()); render(); }, fail);
   db.collection("users").onSnapshot(s => { state.users = {}; s.forEach(d => state.users[d.id] = normUser(d.data())); render(); }, fail);
   db.collection("personVotes").onSnapshot(s => { state.personVotes = {}; s.forEach(d => state.personVotes[d.id] = d.data()); render(); }, fail);
+  db.collection("studentNos").onSnapshot(s => { state.studentNos = {}; s.forEach(d => state.studentNos[d.id] = d.data().uid); render(); }, fail);
   db.collection("meta").doc("round").onSnapshot(d => {
     state.meta = d.exists ? { number: d.data().number || 1, lastResult: d.data().lastResult || "" } : { number: 1, lastResult: "" };
     render();
@@ -158,7 +163,7 @@ $("name").addEventListener("change", async e => {
       const ref = db.collection("users").doc(me.id);
       const s = await tx.get(ref);
       const u = normUser(s.data());
-      tx.set(ref, { name: nm, points: u.points || 0, exemptions: u.exemptions || 0 });
+      tx.set(ref, { name: nm, points: u.points || 0, exemptions: u.exemptions || 0 }, { merge: true });
     });
     me.name = nm; say("表示名を変更しました");
   } catch (err) { say("変更に失敗しました: " + err.message); }
@@ -171,7 +176,7 @@ function setAdmin(v) {
   isAdmin = v;
   $("tab-admin").hidden = !v;
   if (!v && !$("admin").hidden) showTab("vote");
-  if (v) startLogs();
+  if (v) { startLogs(); startPendingWatch(); initAttendanceAdmin(); }
   render();
 }
 function checkAdmin(user) {
@@ -183,7 +188,7 @@ function checkAdmin(user) {
 }
 function showTab(t) {
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
-  ["vote", "result", "people", "points", "admin"].forEach(x => $(x).hidden = x !== t);
+  ["vote", "result", "people", "points", "qr", "admin"].forEach(x => $(x).hidden = x !== t);
   say("");
 }
 
@@ -287,8 +292,8 @@ function renderAdmin() {
   $("finishRoundBtn").disabled = roundVotes().length === 0;
   fillSelect($("adjustPerson"), people, "参加者がいません");
   $("peopleAdmin").innerHTML = people.length ? people.map(([id, u]) => `
-    <div class="person-row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回)</span></span>
-    <button class="retro danger" data-remove="${esc(id)}">削除</button></div>`).join("")
+    <div class="person-row"><span>${esc(u.name)} <span class="small">(${u.points || 0}pt / 免除${u.exemptions || 0}回 / ${u.studentNo ? u.studentNo + "番" : "番号未登録"})</span></span>
+    <span>${u.studentNo ? `<button class="retro secondary" data-unno="${esc(id)}">番号解除</button>` : ""}<button class="retro danger" data-remove="${esc(id)}">削除</button></span></div>`).join("")
     : '<p class="empty">参加者はまだいません。</p>';
   $("exemptionAdmin").innerHTML = people.length ? people.map(([id, u]) => `
     <div class="person-row"><span>${esc(u.name)}:免除 ${u.exemptions || 0}回</span>
@@ -298,6 +303,7 @@ function renderAdmin() {
     <div class="person-row"><span>${esc(l.person)}:${esc(l.detail)}</span>
     <span class="small">${new Date(l.date).toLocaleString("ja-JP")}</span></div>`).join("")
     : '<p class="empty">履歴はありません。</p>';
+  renderAttendanceAdmin();
 }
 
 function render() {
@@ -308,6 +314,8 @@ function render() {
   build("g-admin", clean, "admin");
   renderPeople();
   renderScores();
+  renderQr();
+  syncMyAttendance();
   renderAdmin();
 }
 
@@ -337,7 +345,7 @@ async function vote(nm) {
       const n = addPoints(u, 1);
       reached = n.reached;
       tx.set(db.collection("votes").doc(nm + "_" + me.id), { blockId: nm, userId: me.id, createdAt: Date.now() });
-      tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions });
+      tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions }, { merge: true });
     });
     say(nm + "に投票しました +1pt" + (reached ? `(${EXEMPT_AT}pt到達!掃除免除を1回ゲットしました)` : ""));
   } catch (e) { say("投票に失敗しました: " + e.message); }
@@ -352,7 +360,7 @@ async function cancelVote(nm) {
       tx.delete(db.collection("votes").doc(nm + "_" + me.id));
       if (s.exists && (s.data().points || 0) >= 1) {
         const u = normUser(s.data());
-        tx.set(ref, { name: u.name, points: u.points - 1, exemptions: u.exemptions || 0 });
+        tx.set(ref, { name: u.name, points: u.points - 1, exemptions: u.exemptions || 0 }, { merge: true });
         deducted = true;
       }
     });
@@ -397,7 +405,7 @@ async function finishRound() {
       const r = computeRound(users, votes);
       r.touched.forEach(id => {
         const u = r.next[id];
-        tx.set(db.collection("users").doc(id), { name: u.name, points: u.points, exemptions: u.exemptions || 0 });
+        tx.set(db.collection("users").doc(id), { name: u.name, points: u.points, exemptions: u.exemptions || 0 }, { merge: true });
       });
       r.logs.forEach(([person, detail]) => tx.set(logRef(), logEntry(person, detail)));
       const winnerNames = r.winners.map(id => users[id].name).join("、");
@@ -424,7 +432,7 @@ async function adjustPoints() {
       if (!s.exists) throw new Error("参加者が見つかりません");
       const u = normUser(s.data()); name = u.name;
       const n = addPoints(u, amount);
-      tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions });
+      tx.set(ref, { name: u.name, points: n.points, exemptions: n.exemptions }, { merge: true });
       if (n.reached) tx.set(logRef(), logEntry(u.name, `${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`));
       tx.set(logRef(), logEntry(u.name, `${amount > 0 ? "+" : ""}${amount}pt ${reason}`));
     });
@@ -443,7 +451,7 @@ async function useExemption(uid) {
       const s = await tx.get(ref);
       if (!s.exists || (s.data().exemptions || 0) < 1) throw new Error("免除が残っていません");
       const u = normUser(s.data());
-      tx.set(ref, { name: u.name, points: u.points, exemptions: u.exemptions - 1 });
+      tx.set(ref, { name: u.name, points: u.points, exemptions: u.exemptions - 1 }, { merge: true });
       tx.set(logRef(), logEntry(u.name, "掃除一回免除を使用"));
     });
     say(u0.name + "さんの免除を1回使用しました");
@@ -458,6 +466,7 @@ async function removePerson(uid) {
     const b = db.batch();
     b.delete(db.collection("users").doc(uid));
     b.delete(db.collection("personVotes").doc(uid));
+    if (u.studentNo) b.delete(db.collection("studentNos").doc(String(u.studentNo)));
     b.set(logRef(), logEntry(u.name, "参加者を削除"));
     await b.commit();
     say(u.name + "さんを削除しました");
@@ -489,10 +498,184 @@ async function clean(nm) {
   } catch (e) { say("保存に失敗しました: " + e.message); }
 }
 
+// ----- 出退勤(QR) -----
+function dateStr(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function timeStr(ms) { return new Date(ms).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }); }
+
+// 学生番号を登録する(先着順。登録後は本人では変更できない)
+async function registerStudentNo() {
+  if (!ready()) return;
+  const raw = $("studentNoInput").value.trim();
+  const no = Number(raw);
+  if (!/^[0-9]{1,2}$/.test(raw) || no < 1) { say("学生番号は、1〜99の数字で入力してください"); return; }
+  if (!confirm(`学生番号を ${no}番 で登録します。\n登録後は、自分では変更できません。よろしいですか?`)) return;
+  try {
+    await db.runTransaction(async tx => {
+      const nref = db.collection("studentNos").doc(String(no));
+      const uref = db.collection("users").doc(me.id);
+      const [ns, us] = await Promise.all([tx.get(nref), tx.get(uref)]);
+      const u = normUser(us.exists ? us.data() : { name: me.name });
+      if (u.studentNo) throw new Error("すでに学生番号が登録されています");
+      if (ns.exists) throw new Error(`${no}番は、すでに他の人が登録しています。間違いの場合は管理者に連絡してください`);
+      tx.set(nref, { uid: me.id });
+      tx.set(uref, { name: u.name, points: u.points, exemptions: u.exemptions, studentNo: no }, { merge: true });
+    });
+    $("studentNoInput").value = "";
+    say(`学生番号 ${no}番 を登録しました`);
+  } catch (e) { say("登録に失敗しました: " + e.message); }
+}
+
+function renderQr() {
+  const no = myUser().studentNo;
+  $("studentNoForm").hidden = !!no || !me.id;
+  $("qrBox").hidden = !no;
+  if (!no) { qrShown = null; return; }
+  $("myStudentNo").textContent = `学生番号:${no}番`;
+  if (qrShown !== no) {   // 作り直すとチラつくので、番号が変わったときだけ描く
+    qrShown = no;
+    $("qrcode").innerHTML = "";
+    if (typeof QRCode !== "undefined") new QRCode($("qrcode"), { text: String(no), width: 200, height: 200 });
+    else $("qrcode").textContent = "QRコードの部品を読み込めませんでした。通信を確認して、再読み込みしてください。";
+  }
+  const a = state.myAtt;
+  $("myAttendance").textContent =
+    `今日(${dateStr(new Date())})の記録:出勤 ${a && a.attendedAt ? timeStr(a.attendedAt) : "—"} / 退勤 ${a && a.leftAt ? timeStr(a.leftAt) : "—"}`;
+}
+
+// 自分の今日の出退勤を見張る(日付が変わったら見張り直す)
+function syncMyAttendance() {
+  const no = myUser().studentNo;
+  const key = db && me.id && no ? `${dateStr(new Date())}_${no}` : "";
+  if (key === myAttKey) return;
+  myAttKey = key;
+  if (myAttUnsub) { myAttUnsub(); myAttUnsub = null; }
+  state.myAtt = null;
+  if (key) {
+    myAttUnsub = db.collection("attendance").doc(key).onSnapshot(
+      d => { state.myAtt = d.exists ? d.data() : null; renderQr(); },
+      e => say("出退勤の記録を読み込めません: " + e.message));
+  }
+  renderQr();
+}
+
+// ----- 出退勤(管理者) -----
+function initAttendanceAdmin() {
+  if (!$("attDate").value) $("attDate").value = dateStr(new Date());
+  watchAttendanceDate();
+}
+function watchAttendanceDate() {
+  const date = $("attDate").value;
+  if (!db || !isAdmin || !date) return;
+  if (attUnsub) attUnsub();
+  attUnsub = db.collection("attendance").where("date", "==", date).onSnapshot(
+    s => { state.attendance = s.docs.map(d => d.data()); renderAttendanceAdmin(); },
+    e => say("出退勤を読み込めません: " + e.message));
+}
+function startPendingWatch() {
+  if (pendingStarted) return;
+  pendingStarted = true;
+  const fail = e => say("出退勤を読み込めません: " + e.message);
+  const watch = (field, key) => db.collection("attendance").where(field, "==", false).onSnapshot(
+    s => { state[key] = s.docs.map(d => d.id); awardPending(); renderAttendanceAdmin(); }, fail);
+  watch("attendedPointed", "pendingIn");
+  watch("leftPointed", "pendingOut");
+}
+
+function renderAttendanceAdmin() {
+  if (!isAdmin) return;
+  const byNo = {};
+  state.attendance.forEach(a => { byNo[a.studentNo] = a; });
+  const nos = [...new Set([...Object.keys(byNo), ...Object.keys(state.studentNos)])].map(Number).sort((x, y) => x - y);
+  const nameByNo = no => { const uid = state.studentNos[no]; return uid && state.users[uid] ? state.users[uid].name : null; };
+  const pt = (done, at, no) => !at ? "—" : done ? "反映済" : (state.studentNos[no] ? "未反映" : "保留(番号未登録)");
+  $("attSummary").textContent =
+    `出勤 ${state.attendance.filter(a => a.attendedAt).length}人 / 退勤 ${state.attendance.filter(a => a.leftAt).length}人`;
+  $("attTable").innerHTML = nos.length
+    ? `<table><thead><tr><th>番号</th><th>名前</th><th>出勤</th><th>退勤</th><th>ポイント</th></tr></thead><tbody>${nos.map(no => {
+        const a = byNo[no] || {};
+        return `<tr><td>${no}番</td><td>${esc(nameByNo(no) || "(未登録)")}</td>
+          <td>${a.attendedAt ? timeStr(a.attendedAt) : "—"}</td><td>${a.leftAt ? timeStr(a.leftAt) : "—"}</td>
+          <td class="small">出勤:${pt(a.attendedPointed, a.attendedAt, no)}<br>退勤:${pt(a.leftPointed, a.leftAt, no)}</td></tr>`;
+      }).join("")}</tbody></table>`
+    : '<p class="empty">この日の記録はありません。</p>';
+  const pending = new Set([...state.pendingIn, ...state.pendingOut]).size;
+  $("attPending").textContent = `ポイント未反映の記録(全日付):${pending}件 / 出勤 +${ATTEND_PT}pt・退勤 +${LEAVE_PT}pt`;
+}
+
+// 1件分の出退勤ポイントを、本人(学生番号→アカウント)に反映する。反映したら true
+async function awardOne(docId) {
+  let awarded = false;
+  await db.runTransaction(async tx => {
+    awarded = false;
+    const aref = db.collection("attendance").doc(docId);
+    const as = await tx.get(aref);
+    if (!as.exists) return;
+    const a = as.data();
+    const needIn = !!a.attendedAt && a.attendedPointed === false;
+    const needOut = !!a.leftAt && a.leftPointed === false;
+    if (!needIn && !needOut) return;
+    const ns = await tx.get(db.collection("studentNos").doc(String(a.studentNo)));
+    if (!ns.exists) return;                       // 番号が未登録なら、登録されるまで保留
+    const uref = db.collection("users").doc(ns.data().uid);
+    const us = await tx.get(uref);
+    if (!us.exists) return;
+    let u = normUser(us.data());
+    const flags = {}, entries = [];
+    const give = (amount, label, flag) => {
+      const n = addPoints(u, amount);
+      u = { ...u, points: n.points, exemptions: n.exemptions };
+      flags[flag] = true;
+      if (n.reached) entries.push(`${EXEMPT_AT}pt到達:掃除一回免除 +1(${n.reached}ptをリセット)`);
+      entries.push(`+${amount}pt ${label}(${a.date})`);
+    };
+    if (needIn) give(ATTEND_PT, "出勤", "attendedPointed");
+    if (needOut) give(LEAVE_PT, "退勤", "leftPointed");
+    tx.set(uref, { name: u.name, points: u.points, exemptions: u.exemptions }, { merge: true });
+    tx.update(aref, flags);
+    entries.forEach(d => tx.set(logRef(), logEntry(u.name, d)));
+    awarded = true;
+  });
+  return awarded;
+}
+
+async function awardPending(manual) {
+  if (!db || !isAdmin) return 0;
+  if (awarding) { awardAgain = true; return 0; }
+  awarding = true;
+  let count = 0;
+  try {
+    do {
+      awardAgain = false;
+      const ids = [...new Set([...state.pendingIn, ...state.pendingOut])];
+      for (const id of ids) { if (await awardOne(id)) count++; }
+    } while (awardAgain);
+  } catch (e) { say("出退勤ポイントの反映に失敗しました: " + e.message); }
+  awarding = false;
+  if (manual) say(count ? `${count}件の出退勤ポイントを反映しました` : "反映できる出退勤はありません(番号が未登録の分は、登録されるまで保留されます)");
+  return count;
+}
+
+async function unlinkStudentNo(uid) {
+  if (!needAdmin()) return;
+  const u = state.users[uid];
+  if (!u || !u.studentNo) return;
+  if (!confirm(`${u.name}さんの学生番号(${u.studentNo}番)を解除しますか?\n本人が、もう一度登録できるようになります。`)) return;
+  try {
+    const b = db.batch();
+    b.delete(db.collection("studentNos").doc(String(u.studentNo)));
+    b.set(db.collection("users").doc(uid), { studentNo: firebase.firestore.FieldValue.delete() }, { merge: true });
+    b.set(logRef(), logEntry(u.name, `学生番号(${u.studentNo}番)を解除`));
+    await b.commit();
+    say(`${u.name}さんの学生番号を解除しました`);
+  } catch (e) { say("解除に失敗しました: " + e.message); }
+}
+
 // ----- 時計 -----
 function startClock() {
   const el = $("clock");
-  const tick = () => { el.textContent = `現在時刻は、${new Date().toLocaleTimeString("ja-JP")} だお。`; };
+  const tick = () => { el.textContent = `現在時刻は、${new Date().toLocaleTimeString("ja-JP")} だお。`; syncMyAttendance(); };
   tick();
   setInterval(tick, 1000);
 }
@@ -505,6 +688,12 @@ $("adjustBtn").onclick = adjustPoints;
 $("clearHistoryBtn").onclick = clearHistory;
 $("peopleAdmin").addEventListener("click", e => {
   const b = e.target.closest("[data-remove]"); if (b) removePerson(b.dataset.remove);
+});
+$("studentNoBtn").onclick = registerStudentNo;
+$("awardBtn").onclick = () => awardPending(true);
+$("attDate").addEventListener("change", watchAttendanceDate);
+$("peopleAdmin").addEventListener("click", e => {
+  const b = e.target.closest("[data-unno]"); if (b) unlinkStudentNo(b.dataset.unno);
 });
 $("exemptionAdmin").addEventListener("click", e => {
   const b = e.target.closest("[data-use]"); if (b) useExemption(b.dataset.use);

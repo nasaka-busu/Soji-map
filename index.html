@@ -17,6 +17,7 @@
     <button role="tab" data-tab="result" aria-selected="false">結果</button>
     <button role="tab" data-tab="people" aria-selected="false">人に投票</button>
     <button role="tab" data-tab="points" aria-selected="false">ポイント</button>
+    <button role="tab" data-tab="qr" aria-selected="false">出退勤QR</button>
     <button role="tab" id="tab-admin" data-tab="admin" aria-selected="false" hidden>管理画面</button>
     <div class="side-note">SYSTEM<br>ONLINE...</div>
     <p class="small">データはクラウド(Firestore)に保存され、みんなで共有されます。</p>
@@ -83,6 +84,24 @@
         <p class="small">50ptに到達すると、掃除一回免除が1回もらえて、ポイントは0ptに戻ります。ポイントは、場所への投票(+1pt)と、人への投票の結果で増えます。名前の五十音順に並べています。</p>
       </section>
 
+      <section class="panel" id="qr" hidden>
+        <h1>出退勤QR</h1>
+        <div id="studentNoForm" hidden>
+          <p>学生番号(出席番号)を登録してください。登録すると、出退勤用のQRコードが表示されます。</p>
+          <label class="field">学生番号(1〜99)
+            <input id="studentNoInput" type="number" min="1" max="99" inputmode="numeric" placeholder="例:7">
+          </label>
+          <button class="retro" id="studentNoBtn">この番号で登録する</button>
+          <p class="small">登録後は、自分では変更できません。間違えたときは、管理者に連絡してください。</p>
+        </div>
+        <div id="qrBox" class="qrbox" hidden>
+          <p class="mypts" id="myStudentNo"></p>
+          <div id="qrcode"></div>
+          <p id="myAttendance"></p>
+          <p class="small">教室の読み取り機にQRコードをかざすと、出勤・退勤が記録されます(出勤か退勤かは、読み取り機のボタンで切り替えます)。画面の明るさを上げると、読み取りやすくなります。</p>
+        </div>
+      </section>
+
       <section class="panel" id="admin" hidden>
         <h1>管理画面</h1>
 
@@ -120,6 +139,16 @@
         </div>
 
         <div class="subpanel">
+          <h2>出退勤の記録(日別)</h2>
+          <label class="field">日付<input id="attDate" type="date"></label>
+          <p class="small" id="attSummary"></p>
+          <div id="attTable"></div>
+          <p class="small" id="attPending"></p>
+          <button class="retro" id="awardBtn">出退勤ポイントを反映</button>
+          <p class="small">出退勤のポイントは、管理者がこのページを開いているときに、自動で反映されます。学生番号が未登録の人の分は、登録されるまで保留されます。</p>
+        </div>
+
+        <div class="subpanel">
           <h2>操作履歴</h2>
           <button class="retro danger" id="clearHistoryBtn">履歴をすべて削除</button>
           <div id="historyList"></div>
@@ -137,6 +166,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
